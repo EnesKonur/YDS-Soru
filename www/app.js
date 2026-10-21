@@ -34,6 +34,7 @@ class YDSApp {
     this.soundEnabled = localStorage.getItem("yds_sound_enabled") !== "false";
     this.autoPauseEnabled = localStorage.getItem("yds_auto_pause") !== "false";
     this.tacticsUnlocked = localStorage.getItem("yds_tactics_unlocked") === "true";
+    this.appFontScale = localStorage.getItem("examgo_app_font_scale") || "system";
     this.currentView = "home"; // 'home' | 'question' | 'report'
     this.isPracticeMode = false;
     this.pendingSessionStats = {};
@@ -114,6 +115,7 @@ class YDSApp {
     this.allQuestions = window.PRACTICE_YDS_QUESTIONS || [];
     this.activePool = this.allQuestions;
     this.setupEventListeners();
+    this.applyAppFontScale(this.appFontScale);
     this.applyQuestionFontSize();
     this.updateClueHighlightButtonUI();
     this.applyFilters();
@@ -3673,6 +3675,7 @@ class YDSApp {
     if (input) input.value = this.userName || "";
     if (soundToggle) soundToggle.checked = this.soundEnabled;
     if (autoPauseToggle) autoPauseToggle.checked = this.autoPauseEnabled;
+    this.updateAppFontScaleUI();
 
     if (modal) modal.classList.remove("hidden");
   }
@@ -3866,6 +3869,54 @@ class YDSApp {
     localStorage.setItem("yds_auto_pause", this.autoPauseEnabled ? "true" : "false");
   }
 
+  // --- Uygulama Geneli Yazı Boyutu (Sistem & Kullanıcı Ölçeği) ---
+  setAppFontScale(scaleKey) {
+    const validScales = ["small", "system", "large", "huge"];
+    if (!validScales.includes(scaleKey)) scaleKey = "system";
+    this.appFontScale = scaleKey;
+    try {
+      localStorage.setItem("examgo_app_font_scale", scaleKey);
+    } catch (e) {}
+    this.applyAppFontScale(scaleKey);
+    this.updateAppFontScaleUI();
+  }
+
+  applyAppFontScale(scaleKey) {
+    const scaleMap = {
+      small: 0.90,
+      system: 1.0,
+      large: 1.12,
+      huge: 1.22
+    };
+    const scaleValue = scaleMap[scaleKey] !== undefined ? scaleMap[scaleKey] : 1.0;
+    document.documentElement.style.setProperty("--app-font-scale", String(scaleValue));
+  }
+
+  updateAppFontScaleUI() {
+    const activeKey = this.appFontScale || "system";
+    const badge = document.getElementById("currentFontScaleBadge");
+    if (badge) {
+      const labels = {
+        small: "Küçük (%90)",
+        system: "Sistem (Oto)",
+        large: "Büyük (%112)",
+        huge: "En Büyük (%122)"
+      };
+      badge.textContent = labels[activeKey] || "Sistem";
+    }
+
+    const scaleKeys = ["small", "system", "large", "huge"];
+    scaleKeys.forEach((key) => {
+      const btn = document.getElementById("fontScaleBtn_" + key);
+      if (!btn) return;
+      if (key === activeKey) {
+        btn.className = "py-2 px-1 rounded-xl text-[11px] font-black border border-indigo-600 bg-indigo-600 text-white transition text-center shadow-2xs";
+      } else {
+        btn.className = "py-2 px-1 rounded-xl text-[11px] font-bold border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition text-center shadow-2xs";
+      }
+    });
+  }
+
   resetAllProgress() {
     const confirmed = confirm("Tüm çözülen sorular, sınav karneleri ve başarı verileriniz silinecektir. Devam etmek istediğinize emin misiniz?");
     if (!confirmed) return;
@@ -3881,6 +3932,7 @@ class YDSApp {
     localStorage.removeItem("yds_sprint_records");
     localStorage.removeItem("yds_melted_mistakes_count");
     localStorage.removeItem("yds_streak_data");
+    localStorage.removeItem("examgo_app_font_scale");
 
     this.practiceAnswers = {};
     this.examAnswers = {};
@@ -3892,6 +3944,9 @@ class YDSApp {
     this.meltedMistakesCount = 0;
     this.streakData = this.loadStreakData();
     this.tacticsUnlocked = false;
+    this.appFontScale = "system";
+    this.applyAppFontScale("system");
+    this.updateAppFontScaleUI();
 
     this.updateStats();
     this.updateHomeStats();

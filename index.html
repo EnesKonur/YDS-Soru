@@ -1947,6 +1947,45 @@
           </button>
         </div>
 
+        <!-- Uygulama Yazı Boyutu (Sistem & Kullanıcı Ölçeği) -->
+        <div class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <div class="w-7 h-7 rounded-lg bg-indigo-100 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 5v14m6-7h6m-3 0v7"/></svg>
+              </div>
+              <div>
+                <span class="font-bold text-gray-800 dark:text-gray-200 block text-xs sm:text-sm">Uygulama Yazı Boyutu</span>
+                <span class="text-[11px] text-gray-500 dark:text-gray-400">Telefonun sistem boyutuna otomatik uyarlanır veya seçebilirsiniz.</span>
+              </div>
+            </div>
+            <span id="currentFontScaleBadge" class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 flex-shrink-0">
+              Sistem
+            </span>
+          </div>
+
+          <!-- Seçenek Butonları -->
+          <div class="grid grid-cols-4 gap-1.5" id="appFontScaleButtonsContainer">
+            <button type="button" onclick="ydsApp.setAppFontScale('small')" id="fontScaleBtn_small" class="py-2 px-1 rounded-xl text-[11px] font-bold border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition text-center shadow-2xs">
+              Küçük
+            </button>
+            <button type="button" onclick="ydsApp.setAppFontScale('system')" id="fontScaleBtn_system" class="py-2 px-1 rounded-xl text-[11px] font-black border border-indigo-600 bg-indigo-600 text-white transition text-center shadow-2xs">
+              Sistem
+            </button>
+            <button type="button" onclick="ydsApp.setAppFontScale('large')" id="fontScaleBtn_large" class="py-2 px-1 rounded-xl text-[11px] font-bold border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition text-center shadow-2xs">
+              Büyük
+            </button>
+            <button type="button" onclick="ydsApp.setAppFontScale('huge')" id="fontScaleBtn_huge" class="py-2 px-1 rounded-xl text-[11px] font-bold border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition text-center shadow-2xs">
+              En Büyük
+            </button>
+          </div>
+
+          <!-- Canlı Önizleme Satırı -->
+          <p class="text-[11px] text-gray-500 dark:text-gray-400 italic bg-white/70 dark:bg-gray-800/70 p-2 rounded-xl border border-gray-200/50 dark:border-gray-600/50">
+            Önizleme: YDS soru metinleri ve şıklar bu ölçekte gösterilecektir.
+          </p>
+        </div>
+
         <!-- Ses Efektleri -->
         <div class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 flex items-center justify-between">
           <div>
@@ -1986,7 +2025,7 @@
         <!-- Uygulama Bilgisi -->
         <div class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 text-xs text-gray-500 dark:text-gray-400 space-y-1">
           <p class="font-bold text-gray-700 dark:text-gray-200">Examgo Platformu</p>
-          <p>Sürüm: <strong>1.2.4</strong> • App Store & Google Play Store Sürümü</p>
+          <p>Sürüm: <strong>1.2.5</strong> • App Store & Google Play Store Sürümü</p>
           <p>YDS Formatında Özgün Soru Bankası, Akıllı Süre ve Kişiselleştirilmiş Karne Sistemi.</p>
         </div>
 
