@@ -131,6 +131,23 @@ jobs:
 
       - name: Build Xcode Archive
         run: |
+          node -e '
+            const fs = require("fs");
+            const pbxPath = "ios/App/App.xcodeproj/project.pbxproj";
+            let pbx = fs.readFileSync(pbxPath, "utf8");
+            const team = process.env.PROFILE_TEAM;
+            const profile = process.env.PROFILE_NAME;
+            const re = /(504EC3181FED79650016851F \/\* Release \*\/ = \{[\s\S]*?)CODE_SIGN_STYLE = Automatic;/;
+            if (!re.test(pbx)) {
+              throw new Error("Could not find App Release build configuration block");
+            }
+            pbx = pbx.replace(
+              re,
+              `$1CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";\n\t\t\t\tDEVELOPMENT_TEAM = "${team}";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "${profile}";`
+            );
+            fs.writeFileSync(pbxPath, pbx, "utf8");
+          '
+
           if [ -d "ios/App/App.xcworkspace" ]; then
             TARGET_FLAG="-workspace ios/App/App.xcworkspace"
           else
@@ -142,10 +159,6 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/App.xcarchive \
-            CODE_SIGN_STYLE="Manual" \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            DEVELOPMENT_TEAM="${PROFILE_TEAM}" \
-            PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
             archive
 
       - name: Export Signed IPA (Local Artifact)
