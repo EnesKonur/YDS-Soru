@@ -127,11 +127,22 @@ class YDSApp {
     this.initDailyTip();
     this.showHomeView();
 
-    // İlk açılış isim karşılama kontrolü
+    // İlk açılış isim karşılama kontrolü (UMP/ATT izni tamamlandıktan sonra, engellemeden)
+    const scheduleNamePromptIfNeeded = () => {
+      if (this._namePromptHandled) return;
+      this._namePromptHandled = true;
+      const dismissed = localStorage.getItem("yds_name_prompt_dismissed") === "true";
+      if (!this.userName && !dismissed) {
+        setTimeout(() => this.openNameModal(), 350);
+      }
+    };
     if (!this.userName) {
-      setTimeout(() => {
-        this.openNameModal();
-      }, 400);
+      if (window.ydsAdService?.consentFlowDone) {
+        scheduleNamePromptIfNeeded();
+      } else {
+        window.addEventListener("adConsentFlowFinished", scheduleNamePromptIfNeeded, { once: true });
+        setTimeout(scheduleNamePromptIfNeeded, 2500);
+      }
     } else {
       const homeName = document.getElementById("homeUserNameText");
       if (homeName) homeName.textContent = this.userName;
@@ -148,11 +159,28 @@ class YDSApp {
     // Alt banner reklamının görünürlüğünü başlat
     window.ydsAdService?.showBanner();
 
-    // Reklamsız mod arayüz durumunu senkronize et
+    // Reklamsız mod, Odak Modu ve Büyüme arayüzünü senkronize et
     this.updateAdFreeUI();
+    this.updateFocusPassUI();
+    this.updateReminderBannerUI();
     window.addEventListener('adFreeStatusChanged', () => {
       this.updateAdFreeUI();
     });
+    window.addEventListener('focusPassStatusChanged', () => {
+      this.updateFocusPassUI();
+    });
+    window.addEventListener('privacyOptionsStatusChanged', () => {
+      this.updatePrivacyOptionsUI();
+    });
+    window.addEventListener('showPremiumNudgeBanner', () => {
+      this.showPremiumNudgeBanner();
+    });
+    setInterval(() => {
+      if (window.ydsAdService?.isFocusPassActive()) {
+        this.updateFocusPassUI();
+      }
+    }, 30000);
+    window.examgoAnalytics?.logEvent('session_start', { launch_count: window.ydsAdService?.launchCount || 1 });
 
     // Uygulama arka plana geçtiğinde biriken soru istatistiklerini Firestore'a gönder
     document.addEventListener("visibilitychange", () => {
@@ -2424,6 +2452,8 @@ class YDSApp {
     const modal = document.getElementById("yearExamModal");
     if (!modal) return;
     this.renderYearExamCards();
+    this.updateFocusPassUI();
+    window.ydsAdService?.ensureRewardedPrepared();
     modal.classList.remove("hidden");
   }
 
@@ -2870,9 +2900,21 @@ class YDSApp {
       }
     }
 
-    // Reklam gösterimi
+    // Reklam gösterimi & Paylaşım verisi
+    this.lastScorecardData = {
+      examTitle,
+      ydsScore,
+      correctCount,
+      wrongCount,
+      blankCount,
+      netTimeStr
+    };
     if (!isViewingPast) {
       window.ydsAdService?.showInterstitial();
+      window.examgoAnalytics?.logEvent('exam_completed', { exam: sessionKey, score: ydsScore, correct: correctCount });
+      if (ydsScore >= 60) {
+        window.examgoGrowth?.maybeRequestReview('exam_completed');
+      }
     }
 
     // Modalı aç
@@ -3290,16 +3332,24 @@ class YDSApp {
     // Kategori Dağılım Çubukları
     this.renderCategoryReportBars();
 
-    // Ödüllü Reklam Taktik Durumu
-    this.tacticsUnlocked = localStorage.getItem("yds_tactics_unlocked") === "true";
+    // Ödüllü Reklam Yenilenebilir Taktik Durumu
+    const tacticsValid = this.isTacticsAccessValid();
+    this.tacticsUnlocked = tacticsValid;
     const lockedBanner = document.getElementById("lockedTacticsBanner");
     const unlockedBanner = document.getElementById("unlockedTacticsBanner");
 
-    if (this.tacticsUnlocked) {
+    if (tacticsValid) {
       if (lockedBanner) lockedBanner.classList.add("hidden");
       if (unlockedBanner) unlockedBanner.classList.remove("hidden");
       this.renderPersonalizedTactics();
     } else {
+      window.ydsAdService?.ensureRewardedPrepared();
+      const lockedSpan = lockedBanner?.querySelector("span");
+      if (lockedSpan) {
+        lockedSpan.textContent = localStorage.getItem("yds_tactics_unlocked_meta")
+          ? "Yeni çözdüğün sorularla güncel hata analizin hazır! Kısa bir video izleyerek taze taktik reçeteni açabilirsin."
+          : "Taktik rehberi kilitli. Kısa bir sponsorlu video izleyerek kilidi anında kaldırabilirsiniz.";
+      }
       if (lockedBanner) lockedBanner.classList.remove("hidden");
       if (unlockedBanner) unlockedBanner.classList.add("hidden");
     }
@@ -3446,7 +3496,14 @@ class YDSApp {
   }
 
   unlockPersonalizedTactics() {
+    const combinedAnswers = { ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) };
+    const meta = {
+      solvedCount: Object.keys(combinedAnswers).length,
+      examCount: Object.keys(this.examSessions || {}).length,
+      unlockedAt: Date.now()
+    };
     localStorage.setItem("yds_tactics_unlocked", "true");
+    localStorage.setItem("yds_tactics_unlocked_meta", JSON.stringify(meta));
     this.tacticsUnlocked = true;
 
     const lockedBanner = document.getElementById("lockedTacticsBanner");
@@ -3663,6 +3720,18 @@ class YDSApp {
     this.closeNameModal();
   }
 
+  skipNameModal() {
+    try {
+      localStorage.setItem("yds_name_prompt_dismissed", "true");
+    } catch {}
+    if (!this.userName) {
+      this.userName = "Aday";
+      const homeName = document.getElementById("homeUserNameText");
+      if (homeName) homeName.textContent = this.userName;
+    }
+    this.closeNameModal();
+  }
+
   // --- Uygulama Ayarları Modalı ---
   openSettingsModal() {
     this.lockScroll();
@@ -3676,6 +3745,11 @@ class YDSApp {
     if (soundToggle) soundToggle.checked = this.soundEnabled;
     if (autoPauseToggle) autoPauseToggle.checked = this.autoPauseEnabled;
     this.updateAppFontScaleUI();
+    const reminderToggle = document.getElementById("settingsReminderToggle");
+    if (reminderToggle) {
+      reminderToggle.checked = !!(window.examgoGrowth?.isRemindersEnabled());
+    }
+    this.updatePrivacyOptionsUI();
 
     if (modal) modal.classList.remove("hidden");
   }
@@ -3690,6 +3764,7 @@ class YDSApp {
     this.lockScroll();
     this.updateAdFreeUI();
     this.loadStorePrice();
+    window.examgoAnalytics?.logEvent('premium_modal_opened');
     const modal = document.getElementById("adFreeModal");
     if (modal) modal.classList.remove("hidden");
   }
@@ -3754,6 +3829,10 @@ class YDSApp {
         activeBox.classList.add("hidden");
       }
     }
+
+    const headerBtn = document.getElementById("headerPremiumBtn");
+    if (headerBtn) headerBtn.classList.toggle("hidden", isAdFree);
+    this.updateFocusPassUI();
   }
 
   async purchaseAdFree() {
@@ -3784,6 +3863,7 @@ class YDSApp {
         if (res && (res.success || res.isAdFree)) {
           window.ydsAdService?.setAdFree(true);
           this.updateAdFreeUI();
+          window.examgoAnalytics?.logEvent('premium_purchased', { platform: storeName });
           alert("Examgo Premium başarıyla satın alındı ve aktif edildi.");
         }
       } catch (err) {
@@ -3926,6 +4006,7 @@ class YDSApp {
     localStorage.removeItem("yds_exam_answers");
     localStorage.removeItem(STORAGE_KEYS.EXAM_SESSIONS);
     localStorage.removeItem("yds_tactics_unlocked");
+    localStorage.removeItem("yds_tactics_unlocked_meta");
     localStorage.removeItem("yds_mastered_words");
     localStorage.removeItem("yds_eliminated_options");
     localStorage.removeItem("yds_last_session");
@@ -4473,6 +4554,12 @@ class YDSApp {
     return this.getLocalISODate(d);
   }
 
+  getOffsetISODate(daysOffset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    return this.getLocalISODate(d);
+  }
+
   loadStreakData() {
     const today = this.getLocalISODate();
     const yesterday = this.getYesterdayISODate();
@@ -4505,9 +4592,20 @@ class YDSApp {
         parsed.todayCount = parsed.dailyHistory[today] || 0;
       }
 
-      // Son aktif olunan gün dün veya bugün değilse seri sıfırlanır
+      // Son aktif olunan gün dün veya bugün değilse seri sıfırlanır (ancak 2 gün önceyse bugün kurtarılabilir)
+      const twoDaysAgo = this.getOffsetISODate(-2);
       if (parsed.lastActiveDate && parsed.lastActiveDate !== today && parsed.lastActiveDate !== yesterday) {
+        if (parsed.lastActiveDate === twoDaysAgo && parsed.currentStreak >= 1 && parsed.lastRescuedDate !== today) {
+          parsed.rescuableStreak = parsed.currentStreak;
+          parsed.rescuableDate = today;
+        } else if (parsed.rescuableDate !== today) {
+          parsed.rescuableStreak = 0;
+          parsed.rescuableDate = null;
+        }
         parsed.currentStreak = 0;
+      } else {
+        parsed.rescuableStreak = 0;
+        parsed.rescuableDate = null;
       }
 
       return parsed;
@@ -4554,8 +4652,16 @@ class YDSApp {
       this.streakData.bestStreak = this.streakData.currentStreak;
     }
 
+    this.streakData.rescuableStreak = 0;
+    this.streakData.rescuableDate = null;
+
     this.saveStreakData();
     this.renderStreakAndGoalUI();
+    this.updateReminderBannerUI();
+
+    if (this.streakData.currentStreak === 3 || this.streakData.currentStreak === 7) {
+      window.examgoGrowth?.maybeRequestReview('streak_milestone');
+    }
   }
 
   setDailyTarget(target) {
@@ -4587,6 +4693,23 @@ class YDSApp {
 
     if (dayCountEl) dayCountEl.textContent = `${currentStreak || 0} Gün`;
     if (bestBadgeEl) bestBadgeEl.textContent = `En İyi: ${bestStreak || 0} Gün`;
+
+    const shareStreakBtn = document.getElementById("shareStreakBtn");
+    if (shareStreakBtn) {
+      shareStreakBtn.classList.toggle("hidden", !(currentStreak >= 1));
+    }
+
+    const rescueBanner = document.getElementById("streakRescueBanner");
+    const rescueTitle = document.getElementById("streakRescueTitle");
+    const rescuable = this.streakData?.rescuableStreak || 0;
+    const canRescue = rescuable >= 1 && (currentStreak || 0) === 0 && this.streakData?.rescuableDate === today;
+    if (rescueBanner) {
+      rescueBanner.classList.toggle("hidden", !canRescue);
+      if (canRescue) {
+        if (rescueTitle) rescueTitle.textContent = `${rescuable} Günlük Serin Kırılmak Üzere!`;
+        window.ydsAdService?.ensureRewardedPrepared();
+      }
+    }
 
     if (motivEl) {
       if (count === 0) {
@@ -5015,6 +5138,7 @@ class YDSApp {
       : (mode || "pool");
 
     this.switchVocabQuizMode(effectiveMode);
+    window.ydsAdService?.ensureInterstitialPrepared();
   }
 
   closeVocabQuizModal() {
@@ -5165,6 +5289,7 @@ class YDSApp {
     document.getElementById("vocabQuizActiveBody")?.classList.remove("hidden");
 
     this.renderVocabQuizQuestion();
+    window.ydsAdService?.ensureInterstitialPrepared();
   }
 
   renderVocabQuizQuestion() {
@@ -5356,6 +5481,8 @@ class YDSApp {
     if (corrEl) corrEl.textContent = String(state.correct);
     if (wrongEl) wrongEl.textContent = String(state.wrong);
     if (rateEl) rateEl.textContent = `%${pct}`;
+    window.ydsAdService?.showInterstitial();
+    window.examgoAnalytics?.logEvent('vocab_quiz_completed', { score_pct: pct, correct: state.correct });
 
     if (missedBox) {
       if (state.missed.length === 0) {
@@ -5649,6 +5776,7 @@ class YDSApp {
 
     this.updateSprintBannerUI();
     this.startSprintTimer();
+    window.ydsAdService?.ensureInterstitialPrepared();
     this.updateStats();
     this.renderQuestion();
     this.renderQuestionGrid();
@@ -5760,6 +5888,19 @@ class YDSApp {
     if (emptyEl) emptyEl.textContent = String(empty);
     if (timeEl) timeEl.textContent = `${eMin}:${eSec}`;
     if (avgEl) avgEl.textContent = answeredCount > 0 ? `${avgSec} sn / soru` : "-";
+
+    this.lastSprintData = {
+      scorePct,
+      correct,
+      wrong,
+      empty,
+      timeStr: `${eMin}:${eSec}`
+    };
+    window.ydsAdService?.showInterstitial();
+    window.examgoAnalytics?.logEvent('sprint_completed', { score_pct: scorePct, correct });
+    if (scorePct >= 70) {
+      window.examgoGrowth?.maybeRequestReview('sprint_success');
+    }
 
     const modal = document.getElementById("sprintResultModal");
     if (modal) {
@@ -6689,6 +6830,270 @@ class YDSApp {
     });
   }
 
+  // ============================================================
+  // --- FAZ 2 & FAZ 3: ÖDÜLLÜ MODLAR, BİLDİRİM & PAYLAŞIM ---
+  // ============================================================
+
+  isTacticsAccessValid() {
+    if (window.ydsAdService?.getAdFree()) return true;
+    try {
+      const rawMeta = localStorage.getItem("yds_tactics_unlocked_meta");
+      if (!rawMeta) {
+        // Eski tek seferlik kilit varsa mevcut soru sayısını baz alarak yumuşak geçiş yap
+        if (localStorage.getItem("yds_tactics_unlocked") === "true") {
+          const combinedAnswers = { ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) };
+          const migrated = {
+            solvedCount: Object.keys(combinedAnswers).length,
+            examCount: Object.keys(this.examSessions || {}).length,
+            unlockedAt: Date.now()
+          };
+          localStorage.setItem("yds_tactics_unlocked_meta", JSON.stringify(migrated));
+          return true;
+        }
+        return false;
+      }
+      const meta = JSON.parse(rawMeta);
+      const combinedAnswers = { ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) };
+      const totalSolved = Object.keys(combinedAnswers).length;
+      const totalExams = Object.keys(this.examSessions || {}).length;
+
+      if (totalSolved - (meta.solvedCount || 0) >= 25 || totalExams > (meta.examCount || 0)) {
+        return false; // Yeni performans verisi var: taze analiz için tekrar açılabilir
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  activateFocusPassWithAd() {
+    if (!window.ydsAdService) return;
+    if (window.ydsAdService.isFocusPassActive()) {
+      this.updateFocusPassUI();
+      return;
+    }
+    window.ydsAdService.showRewarded(() => {
+      window.ydsAdService.activateFocusPass(2);
+      this.updateFocusPassUI();
+      this.playCorrectSound();
+      alert("2 Saatlik Odak Modu aktif! 2 saat boyunca soru ve denemelerde tam ekran geçiş reklamı gösterilmeyecek.");
+    });
+  }
+
+  updateFocusPassUI() {
+    const isAdFree = !!(window.ydsAdService?.getAdFree());
+    const isActive = !!(window.ydsAdService?.isFocusPassActive());
+    const remMs = window.ydsAdService?.getFocusPassRemainingMs?.() || 0;
+    const remMins = Math.max(1, Math.ceil(remMs / 60000));
+    const hrs = Math.floor(remMins / 60);
+    const mins = remMins % 60;
+    const remText = hrs > 0 ? `${hrs} sa ${mins} dk kaldı` : `${mins} dk kaldı`;
+
+    const homeCard = document.getElementById("focusPassHomeCard");
+    const homeTitle = document.getElementById("focusPassHomeTitle");
+    const homeDesc = document.getElementById("focusPassHomeDesc");
+    const homeBtn = document.getElementById("focusPassHomeBtn");
+
+    const modalCard = document.getElementById("examModalFocusPassCard");
+    const modalTitle = document.getElementById("examModalFocusPassTitle");
+    const modalDesc = document.getElementById("examModalFocusPassDesc");
+    const modalBtn = document.getElementById("examModalFocusPassBtn");
+
+    if (homeCard) homeCard.classList.toggle("hidden", isAdFree);
+    if (modalCard) modalCard.classList.toggle("hidden", isAdFree);
+    if (isAdFree) return;
+
+    if (isActive) {
+      if (homeTitle) homeTitle.textContent = `Odak Modu Aktif (${remText})`;
+      if (homeDesc) homeDesc.textContent = "Geçiş ve açılış reklamları şu an devre dışı.";
+      if (homeBtn) {
+        homeBtn.textContent = "Aktif ✓";
+        homeBtn.disabled = true;
+        homeBtn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-xs flex-shrink-0 whitespace-nowrap";
+      }
+      if (modalTitle) modalTitle.textContent = `Odak Modu Aktif (${remText})`;
+      if (modalDesc) modalDesc.textContent = "Denemeni kesintisiz tamamlayabilirsin.";
+      if (modalBtn) {
+        modalBtn.textContent = "Aktif ✓";
+        modalBtn.disabled = true;
+        modalBtn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-xs flex-shrink-0";
+      }
+    } else {
+      if (homeTitle) homeTitle.textContent = "2 Saatlik Odak Modu";
+      if (homeDesc) homeDesc.textContent = "1 kısa video izle, 2 saat sıfır geçiş reklamıyla çalış!";
+      if (homeBtn) {
+        homeBtn.textContent = "Video İzle & Aç";
+        homeBtn.disabled = false;
+        homeBtn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 flex-shrink-0 whitespace-nowrap";
+      }
+      if (modalTitle) modalTitle.textContent = "Kesintisiz Deneme İçin 2 Saatlik Odak Modu";
+      if (modalDesc) modalDesc.textContent = "1 kısa video izleyip 2 saat boyunca sıfır geçiş reklamıyla deneme çözün.";
+      if (modalBtn) {
+        modalBtn.textContent = "Odak Modunu Aç";
+        modalBtn.disabled = false;
+        modalBtn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition active:scale-95 flex-shrink-0";
+      }
+    }
+  }
+
+  rescueStreakWithAd() {
+    if (!this.streakData) this.streakData = this.loadStreakData();
+    const rescuable = this.streakData?.rescuableStreak || 0;
+    if (rescuable < 1) return;
+
+    const applyRescue = () => {
+      const today = this.getLocalISODate();
+      const yesterday = this.getYesterdayISODate();
+      this.streakData.currentStreak = rescuable;
+      this.streakData.lastActiveDate = yesterday;
+      this.streakData.lastRescuedDate = today;
+      this.streakData.rescuableStreak = 0;
+      this.streakData.rescuableDate = null;
+      if (this.streakData.currentStreak > (this.streakData.bestStreak || 0)) {
+        this.streakData.bestStreak = this.streakData.currentStreak;
+      }
+      this.saveStreakData();
+      this.renderStreakAndGoalUI();
+      this.playCorrectSound();
+      window.examgoAnalytics?.logEvent('streak_rescued', { streak: rescuable });
+      alert(`${rescuable} günlük seriniz başarıyla kurtarıldı! Bugün en az 1 soru çözerek serinizi devam ettirin.`);
+    };
+
+    if (window.ydsAdService) {
+      window.ydsAdService.showRewarded(applyRescue);
+    } else {
+      applyRescue();
+    }
+  }
+
+  updatePrivacyOptionsUI() {
+    const row = document.getElementById("privacyOptionsSettingRow");
+    if (row) {
+      row.classList.toggle("hidden", !(window.ydsAdService?.privacyOptionsRequired));
+    }
+  }
+
+  showPremiumNudgeBanner() {
+    if (window.ydsAdService?.getAdFree()) return;
+    const today = this.getLocalISODate();
+    if (localStorage.getItem("examgo_premium_nudge_date") === today) return;
+    const bar = document.getElementById("premiumNudgeBar");
+    if (bar) {
+      bar.classList.remove("hidden");
+      try {
+        localStorage.setItem("examgo_premium_nudge_date", today);
+      } catch {}
+    }
+  }
+
+  dismissPremiumNudge() {
+    const today = this.getLocalISODate();
+    try {
+      localStorage.setItem("examgo_premium_nudge_date", today);
+    } catch {}
+    document.getElementById("premiumNudgeBar")?.classList.add("hidden");
+  }
+
+  updateReminderBannerUI() {
+    const banner = document.getElementById("reminderOptInBanner");
+    if (!banner || !window.examgoGrowth) return;
+    const combinedAnswers = { ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) };
+    const totalSolved = Object.keys(combinedAnswers).length;
+    const shouldShow = totalSolved >= 5 &&
+      !window.examgoGrowth.isRemindersEnabled() &&
+      !window.examgoGrowth.isReminderPromptDismissed();
+    banner.classList.toggle("hidden", !shouldShow);
+  }
+
+  async enableRemindersFromBanner() {
+    if (!window.examgoGrowth) return;
+    const ok = await window.examgoGrowth.enableDailyReminders();
+    this.updateReminderBannerUI();
+    const toggle = document.getElementById("settingsReminderToggle");
+    if (toggle) toggle.checked = ok;
+    if (ok) {
+      this.playCorrectSound();
+    }
+  }
+
+  dismissReminderBanner() {
+    window.examgoGrowth?.dismissReminderPrompt();
+    this.updateReminderBannerUI();
+  }
+
+  async toggleReminderSetting(checked) {
+    if (!window.examgoGrowth) return;
+    if (checked) {
+      const ok = await window.examgoGrowth.enableDailyReminders();
+      const toggle = document.getElementById("settingsReminderToggle");
+      if (toggle) toggle.checked = ok;
+    } else {
+      await window.examgoGrowth.disableDailyReminders();
+    }
+    this.updateReminderBannerUI();
+  }
+
+  shareExamScorecard() {
+    const d = this.lastScorecardData || {
+      examTitle: document.getElementById("scorecardExamName")?.textContent || "YDS Denemesi",
+      ydsScore: parseFloat(document.getElementById("scorecardPoints")?.textContent || "0") || 0,
+      correctCount: document.getElementById("scorecardCorrect")?.textContent || "0",
+      wrongCount: document.getElementById("scorecardWrong")?.textContent || "0",
+      netTimeStr: document.getElementById("scorecardNetTime")?.textContent || "00:00"
+    };
+    window.examgoGrowth?.shareResultCard({
+      badge: "YDS DENEME KARNESİ",
+      title: d.examTitle,
+      bigMetric: `${Number(d.ydsScore).toFixed(2)}`,
+      subMetric: "100 Üzerinden Tahmini YDS Puanı",
+      stats: [
+        { label: "DOĞRU", value: d.correctCount },
+        { label: "YANLIŞ", value: d.wrongCount },
+        { label: "NET SÜRE", value: d.netTimeStr }
+      ],
+      shareText: `ExamGo'da ${d.examTitle} sınavından ${Number(d.ydsScore).toFixed(2)} YDS puanı aldım! (${d.correctCount} Doğru / ${d.wrongCount} Yanlış)`
+    });
+  }
+
+  shareSprintResult() {
+    const d = this.lastSprintData || {
+      scorePct: parseInt((document.getElementById("sprintFinalScoreText")?.textContent || "0").replace(/[^0-9]/g, ""), 10) || 0,
+      correct: document.getElementById("sprintFinalCorrect")?.textContent || "0",
+      wrong: document.getElementById("sprintFinalWrong")?.textContent || "0",
+      timeStr: document.getElementById("sprintFinalTimeText")?.textContent || "00:00"
+    };
+    window.examgoGrowth?.shareResultCard({
+      badge: "5 DAKİKA HIZLI SPRINT",
+      title: "10 Soruluk YDS Sprint",
+      bigMetric: `%${d.scorePct}`,
+      subMetric: `${d.correct} / 10 Doğru Yanıt`,
+      stats: [
+        { label: "DOĞRU", value: d.correct },
+        { label: "YANLIŞ", value: d.wrong },
+        { label: "SÜRE", value: d.timeStr }
+      ],
+      shareText: `ExamGo 5 Dakikalık YDS Sprint'te %${d.scorePct} başarı yakaladım! (${d.timeStr})`
+    });
+  }
+
+  shareStreakCard() {
+    const streak = this.streakData?.currentStreak || 0;
+    const best = this.streakData?.bestStreak || streak;
+    const totalSolved = Object.keys({ ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) }).length;
+    window.examgoGrowth?.shareResultCard({
+      badge: "GÜNLÜK ÇALIŞMA SERİSİ",
+      title: `${this.userName || "Aday"} • YDS Temposu`,
+      bigMetric: `${streak} GÜN`,
+      subMetric: "Kesintisiz YDS Hazırlık Serisi",
+      stats: [
+        { label: "EN İYİ SERİ", value: `${best} Gün` },
+        { label: "ÇÖZÜLEN", value: `${totalSolved}` },
+        { label: "HEDEF", value: `${this.ydsScoreTarget || 70}+` }
+      ],
+      shareText: `ExamGo'da ${streak} günlük kesintisiz YDS çalışma serisine ulaştım! Toplam ${totalSolved} soru çözdüm.`
+    });
+  }
+
   handleHardwareBackButton() {
     // 1. Açık bir modal veya çekmece varsa kapat (en üstteki panel)
     const modals = [
@@ -6707,7 +7112,7 @@ class YDSApp {
       { id: "pdfImportModal", closeFn: () => document.getElementById("pdfImportModal")?.classList.add("hidden") },
       { id: "settingsModal", closeFn: () => document.getElementById("settingsModal")?.classList.add("hidden") },
       { id: "examScorecardModal", closeFn: () => this.closeExamScorecard() },
-      { id: "namePromptModal", closeFn: () => {} } // İsim zorunluysa kapatılamaz
+      { id: "namePromptModal", closeFn: () => this.skipNameModal() } // İsim modalı geri tuşuyla da geçilebilir
     ];
 
     for (const modal of modals) {

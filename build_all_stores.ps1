@@ -1,4 +1,4 @@
-# YDS Soru Filtreleme - Mağaza Derleme Scripti (Android APK + Google Play AAB & iOS Sync)
+﻿# YDS Soru Filtreleme - Mağaza Derleme Scripti (Android APK + Google Play AAB & iOS Sync)
 $ErrorActionPreference = "Stop"
 
 Write-Host "========================================================" -ForegroundColor Cyan
@@ -15,7 +15,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:LOCALAPPDATA\Programs\gradle-8.7\bin;$env:P
 
 # 2. Web Varlıklarını Güncelle
 Write-Host "[1/4] Web varlıkları 'www/' dizinine kopyalanıyor..." -ForegroundColor Yellow
-$webFiles = @('index.html', 'style.css', 'app.js', 'question-stats-service.js', 'vocab-data.js', 'vocab-trainer.js', 'ad-service.js', 'questions.js', 'practice_questions.js', 'dictionary.js', 'pdf-parser.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacy_policy.html')
+$webFiles = @('index.html', 'style.css', 'app.js', 'question-stats-service.js', 'analytics-service.js', 'growth-service.js', 'vocab-data.js', 'vocab-trainer.js', 'ad-service.js', 'app-ads.txt', 'questions.js', 'practice_questions.js', 'dictionary.js', 'pdf-parser.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacy_policy.html')
 foreach ($file in $webFiles) {
     Copy-Item -Path (Join-Path $root $file) -Destination (Join-Path $root "www") -Force
 }
@@ -31,10 +31,12 @@ try {
     # Debug APK
     Write-Host "  -> Test APK derleniyor (assembleDebug)..." -ForegroundColor Gray
     .\gradlew.bat assembleDebug --no-daemon
+    if ($LASTEXITCODE -ne 0) { throw "Gradle assembleDebug failed with exit code $LASTEXITCODE" }
     
     # Release AAB (Google Play Store Paketi)
     Write-Host "  -> Google Play AAB derleniyor (bundleRelease)..." -ForegroundColor Gray
     .\gradlew.bat bundleRelease --no-daemon
+    if ($LASTEXITCODE -ne 0) { throw "Gradle bundleRelease failed with exit code $LASTEXITCODE" }
 } finally {
     Pop-Location
 }

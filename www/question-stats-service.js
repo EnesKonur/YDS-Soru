@@ -14,15 +14,15 @@ class QuestionStatsService {
     // Oturum süresince gönderilmeyi bekleyen cevaplar (Alıştırma modu için tampon)
     this.pendingPracticeSubmissions = [];
 
-    // Firebase Proje Yapılandırması
-    // Not: Kullanıcı kendi Firebase Console projesini bağlayana kadar güvenli varsayılanlar kullanılır.
+    // Firebase Proje Yapılandırması (examgo-yds)
     this.firebaseConfig = {
-      apiKey: "AIzaSyDummyKeyForYdsExamStats0000000000",
-      authDomain: "yds-soru-bankasi.firebaseapp.com",
-      projectId: "yds-soru-bankasi",
-      storageBucket: "yds-soru-bankasi.appspot.com",
-      messagingSenderId: "000000000000",
-      appId: "1:000000000000:web:0000000000000000000000"
+      apiKey: "AIzaSyBoUY4qc7OZpD9fP7wew7fi3AjB94pV2rY",
+      authDomain: "examgo-yds.firebaseapp.com",
+      projectId: "examgo-yds",
+      storageBucket: "examgo-yds.firebasestorage.app",
+      messagingSenderId: "842990064495",
+      appId: "1:842990064495:web:a3218e76f64e357c094e9a",
+      measurementId: "G-5BK7EH023R"
     };
 
     // Cold start eşiği: 20'den az çözülen sorular arayüzde gösterilmez

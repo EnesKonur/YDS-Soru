@@ -2,6 +2,9 @@ import UIKit
 import Capacitor
 import AVFoundation
 import StoreKit
+#if canImport(FirebaseCore)
+import FirebaseCore
+#endif
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -9,6 +12,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        #if canImport(FirebaseCore)
+        if FirebaseApp.app() == nil, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+            FirebaseApp.configure()
+        }
+        #endif
         // Ses efektlerinin ve kelime telaffuzunun sessiz modda da düzgün çalması için
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -183,6 +191,28 @@ public class AppStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
                 "productId": productId,
                 "formattedPrice": "₺23,99"
             ])
+        }
+    }
+}
+
+// MARK: - Native In-App Review Plugin (SKStoreReviewController)
+@objc(InAppReviewPlugin)
+public class InAppReviewPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "InAppReviewPlugin"
+    public let jsName = "InAppReview"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func requestReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if #available(iOS 14.0, *) {
+                if let windowScene = UIApplication.shared.connectedScenes
+                    .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+                    SKStoreReviewController.requestReview(in: windowScene)
+                }
+            }
+            call.resolve([:])
         }
     }
 }

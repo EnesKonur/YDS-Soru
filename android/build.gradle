@@ -38,6 +38,11 @@ subprojects {
                 }
             }
         }
+        if (project.extensions.findByName('kotlin') != null) {
+            try {
+                project.kotlin.jvmToolchain(17)
+            } catch (Exception ignored) {}
+        }
     }
     tasks.withType(JavaCompile).configureEach {
         sourceCompatibility = JavaVersion.VERSION_17
