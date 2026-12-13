@@ -120,7 +120,7 @@ class QuestionStatsService {
       const snapshot = await docRef.get();
 
       if (snapshot.exists) {
-        const data = snapshot.data() || {};
+        const data = this._normalizeStatsDoc(snapshot.data() || {});
         this.statsCache[testId] = data;
         return data;
       } else {
@@ -136,14 +136,54 @@ class QuestionStatsService {
   }
 
   /**
+   * Firestore dokümanındaki hem yeni iç içe map'leri ({ "practice-1": { total, correct } })
+   * hem de eski v1.3.0 düz noktalı alanları ({ "practice-1.total": 1 }) birleştirerek normalize eder.
+   */
+  _normalizeStatsDoc(rawData) {
+    const normalized = {};
+    Object.entries(rawData || {}).forEach(([key, val]) => {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        if (!normalized[key]) {
+          normalized[key] = { total: 0, correct: 0 };
+        }
+        normalized[key].total += Number(val.total) || 0;
+        normalized[key].correct += Number(val.correct) || 0;
+      } else if (key.endsWith('.total')) {
+        const baseId = key.slice(0, -6);
+        if (!normalized[baseId]) {
+          normalized[baseId] = { total: 0, correct: 0 };
+        }
+        normalized[baseId].total += Number(val) || 0;
+      } else if (key.endsWith('.correct')) {
+        const baseId = key.slice(0, -8);
+        if (!normalized[baseId]) {
+          normalized[baseId] = { total: 0, correct: 0 };
+        }
+        normalized[baseId].correct += Number(val) || 0;
+      }
+    });
+    return normalized;
+  }
+
+  /**
    * Bellekteki veriden tek bir soruya ait istatistiği getirir.
    * Döndürür: { total: number, correct: number } | null
    */
   getQuestionStat(testId, questionId) {
     if (!testId || !questionId) return null;
     const testData = this.statsCache[testId];
-    if (!testData || !testData[questionId]) return null;
-    return testData[questionId];
+    if (!testData) return null;
+    if (testData[questionId]) return testData[questionId];
+
+    const flatTotalKey = `${questionId}.total`;
+    const flatCorrectKey = `${questionId}.correct`;
+    if (testData[flatTotalKey] !== undefined || testData[flatCorrectKey] !== undefined) {
+      return {
+        total: Number(testData[flatTotalKey]) || 0,
+        correct: Number(testData[flatCorrectKey]) || 0
+      };
+    }
+    return null;
   }
 
   /**
@@ -187,14 +227,26 @@ class QuestionStatsService {
     }
 
     const { increment } = window.firebase.firestore.FieldValue;
-    const updates = {};
+    const counts = {};
 
     results.forEach(r => {
       if (!r || !r.questionId) return;
-      updates[`${r.questionId}.total`] = increment(1);
-      if (r.isCorrect) {
-        updates[`${r.questionId}.correct`] = increment(1);
+      if (!counts[r.questionId]) {
+        counts[r.questionId] = { total: 0, correct: 0 };
       }
+      counts[r.questionId].total += 1;
+      if (r.isCorrect) {
+        counts[r.questionId].correct += 1;
+      }
+    });
+
+    const updates = {};
+    Object.entries(counts).forEach(([qid, c]) => {
+      const entry = { total: increment(c.total) };
+      if (c.correct > 0) {
+        entry.correct = increment(c.correct);
+      }
+      updates[qid] = entry;
     });
 
     if (Object.keys(updates).length === 0) return;

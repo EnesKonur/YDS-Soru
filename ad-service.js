@@ -477,8 +477,7 @@ class YDSAdService {
 
   scheduleRetry(type, fn) {
     if (this.retryTimers[type]) {
-      clearTimeout(this.retryTimers[type]);
-      this.retryTimers[type] = null;
+      return; // Aktif retry zamanlayıcısı varken çift sayma ve çift istek atmayı önle
     }
     if (this.isAdFree || !this.isNative) return;
     const count = this.retryCounts[type] || 0;
@@ -586,13 +585,13 @@ class YDSAdService {
     }
   }
 
-  // Soru çözümünde sayaç artır, 2. soruda tembel hazırla, 8. soruda göster
+  // Soru çözümünde sayaç artır, 5. soruda tembel hazırla, 8. soruda göster
   onQuestionAnswered() {
     if (this.isAdFree) return;
     this.practiceAnswerCount++;
     this.sessionQuestionsSolved++;
 
-    if (this.practiceAnswerCount === 2 && !this.isFocusPassActive()) {
+    if (this.practiceAnswerCount === 5 && !this.isFocusPassActive()) {
       this.ensureInterstitialPrepared();
     }
 
@@ -616,13 +615,13 @@ class YDSAdService {
     }
   }
 
-  // Kelime kartı çevrildiğinde: 5. kartta tembel hazırla, 12. kartta göster
+  // Kelime kartı çevrildiğinde: 8. kartta tembel hazırla, 12. kartta göster
   onVocabSwiped() {
     if (this.isAdFree) return;
     this.vocabSwipeCount++;
     this.sessionVocabSwiped++;
 
-    if (this.vocabSwipeCount === 5 && !this.isFocusPassActive()) {
+    if (this.vocabSwipeCount === 8 && !this.isFocusPassActive()) {
       this.ensureInterstitialPrepared();
     }
 
