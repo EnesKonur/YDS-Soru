@@ -77,8 +77,8 @@ Bu doküman, **ExamGo (`v1.4.0` — Ömür Boyu Tek Seferlik `₺49,99` Pro)** u
 > Deneyip eksik veya eklenmesini istediğiniz özellik olursa yorumlarda yazarsanız hemen sonraki sürüme eklerim.
 
 ### B) Telegram / WhatsApp YDS & YÖKDİL Çalışma Grupları
-> Arkadaşlar 2027 YÖKDİL & YDS'de en sık çıkan **50 Bağlaç, Edat ve Phrasal Verb'ü** tek 4 sayfalık ücretsiz PDF özeti olarak hazırladım 👇 *(içinde örnek sorular ve çalışma tüyoları da var)*  
-> *[ExamGo_2027_50_Baglac_Rehberi.pdf eklenir]*  
+> Arkadaşlar 2027 YÖKDİL & YÖKDİL/YDS'de en sık çıkan **50 Bağlaç, Edat ve Phrasal Verb'ü** tek 4 sayfalık ücretsiz PDF özeti olarak hazırladım 👇 *(içinde örnek sorular ve çalışma tüyoları da var)*  
+> 📄 Ücretsiz PDF İndir: https://eneskonur.github.io/assets/ExamGo_2027_50_Baglac_Rehberi.pdf  
 > Ayrıca sorularda geçen kelimeleri tek tıkla çevirip 1.260+ soruyu internetsiz çözmek isterseniz kendi yaptığım ücretsiz uygulamaya da bakabilirsiniz: https://eneskonur.github.io/indir?src=tg
 
 ### C) Memurlar.net / DonanımHaber / Ekşi Sözlük
