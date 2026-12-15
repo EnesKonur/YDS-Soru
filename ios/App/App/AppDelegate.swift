@@ -176,20 +176,20 @@ public class AppStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
                     } else {
                         call.resolve([
                             "productId": productId,
-                            "formattedPrice": "₺23,99"
+                            "formattedPrice": "₺49,99"
                         ])
                     }
                 } catch {
                     call.resolve([
                         "productId": productId,
-                        "formattedPrice": "₺23,99"
+                        "formattedPrice": "₺49,99"
                     ])
                 }
             }
         } else {
             call.resolve([
                 "productId": productId,
-                "formattedPrice": "₺23,99"
+                "formattedPrice": "₺49,99"
             ])
         }
     }

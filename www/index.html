@@ -164,10 +164,10 @@
           type="button"
           onclick="ydsApp.openAdFreeModal()"
           class="inline-flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white shadow-xs shadow-amber-500/20 transition transform active:scale-95 flex-shrink-0"
-          title="Reklamsız Tam Sürüm (₺23,99)"
+          title="ExamGo Pro — Ömür Boyu Reklamsız (₺49,99)"
         >
           <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-          <span class="hidden sm:inline">Reklamsız</span>
+          <span class="hidden sm:inline">ExamGo Pro</span>
         </button>
 
         <!-- Karne & Rapor Butonu (Soru Çözüm Ekranında Görünür) -->
@@ -549,6 +549,31 @@
             <button type="button" onclick="ydsApp.dismissReminderBanner()" class="px-2.5 py-2 rounded-xl text-[11px] font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition">Sonra</button>
             <button type="button" onclick="ydsApp.enableRemindersFromBanner()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-95">Aç</button>
           </div>
+        </div>
+      </div>
+
+      <!-- 2027 ÖSYM Sınav Geri Sayım Kartı -->
+      <div id="examCountdownCard" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-950 text-white rounded-3xl p-4 sm:p-5 border border-indigo-700/60 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex flex-col items-center justify-center flex-shrink-0">
+            <span id="examCountdownDays" class="text-lg font-black leading-none">--</span>
+            <span class="text-[9px] font-extrabold uppercase tracking-wider mt-0.5">GÜN</span>
+          </div>
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">2027 ÖSYM Takvimi</span>
+              <span id="examCountdownDateLabel" class="text-[11px] font-semibold text-indigo-200 truncate">28 Şubat 2027 • Pazar</span>
+            </div>
+            <h3 id="examCountdownTitle" class="text-sm sm:text-base font-black text-white truncate">2027-YÖKDİL/1 Hedefine Hazırlan</h3>
+            <p class="text-[11px] text-indigo-200/90">Her gün 10 soru çözerek hedef puanına adım adım yaklaş.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button type="button" onclick="ydsApp.setTargetExam('eyds1_2027')" id="examTab_eyds1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">e-YDS (16 Oca)</button>
+          <button type="button" onclick="ydsApp.setTargetExam('yokdil1_2027')" id="examTab_yokdil1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">YÖKDİL/1 (28 Şub)</button>
+          <button type="button" onclick="ydsApp.setTargetExam('yds1_2027')" id="examTab_yds1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">YDS/1 (28 Mar)</button>
+          <button type="button" onclick="ydsApp.setTargetExam('ydt_2027')" id="examTab_ydt_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">YDT (20 Haz)</button>
+          <button type="button" onclick="ydsApp.startSprintMode()" class="ml-auto sm:ml-1 px-3 py-1.5 rounded-xl text-[11px] font-black bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs transition active:scale-95">5 Dk Sprint →</button>
         </div>
       </div>
 
@@ -2122,10 +2147,19 @@
           <button onclick="ydsApp.resetAllProgress()" class="px-3.5 py-1.5 rounded-xl font-bold text-xs bg-rose-600 text-white hover:bg-rose-700 transition shadow-xs">Sıfırla</button>
         </div>
 
+        <!-- Arkadaşına Öner & Paylaş -->
+        <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 flex items-center justify-between gap-3">
+          <div>
+            <span class="font-bold text-indigo-900 dark:text-indigo-200 block">Arkadaşına Öner</span>
+            <span class="text-xs text-indigo-700/80 dark:text-indigo-300/80">YDS / YÖKDİL hazırlanan arkadaşınla ExamGo bağlantısını paylaş.</span>
+          </div>
+          <button type="button" onclick="ydsApp.shareAppWithFriend()" class="px-3.5 py-1.5 rounded-xl font-bold text-xs bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-xs flex-shrink-0">Paylaş</button>
+        </div>
+
         <!-- Uygulama Bilgisi -->
         <div class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 text-xs text-gray-500 dark:text-gray-400 space-y-1">
-          <p class="font-bold text-gray-700 dark:text-gray-200">Examgo Platformu</p>
-          <p>Sürüm: <strong>1.3.1</strong> • App Store & Google Play Store Sürümü</p>
+          <p class="font-bold text-gray-700 dark:text-gray-200">ExamGo Platformu</p>
+          <p>Sürüm: <strong>1.4.0</strong> • App Store &amp; Google Play Store Sürümü</p>
           <p>YDS Formatında Özgün Soru Bankası, Akıllı Süre ve Kişiselleştirilmiş Karne Sistemi.</p>
         </div>
 
@@ -2145,8 +2179,11 @@
             <svg class="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
           </div>
           <div>
-            <h3 class="font-black text-base sm:text-lg text-gray-900 dark:text-white leading-tight">Examgo Premium</h3>
-            <span class="text-xs text-amber-600 dark:text-amber-400 font-semibold">Reklamsız Tam Sürüm</span>
+            <div class="flex items-center gap-2">
+              <h3 class="font-black text-base sm:text-lg text-gray-900 dark:text-white leading-tight">ExamGo Pro</h3>
+              <span class="text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300">Abonelik Yok</span>
+            </div>
+            <span class="text-xs text-amber-600 dark:text-amber-400 font-semibold">Ömür Boyu Tek Seferlik Tam Erişim</span>
           </div>
         </div>
         <button type="button" onclick="ydsApp.closeAdFreeModal()" class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition">
@@ -2161,8 +2198,8 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
           </div>
           <div>
-            <h4 class="text-xs font-bold text-gray-900 dark:text-white">Sıfır Reklam</h4>
-            <p class="text-[11px] text-gray-500 dark:text-gray-400">Tüm banner ve tam ekran geçiş reklamları tamamen devre dışı kalır.</p>
+            <h4 class="text-xs font-bold text-gray-900 dark:text-white">Sıfır Reklam (Ömür Boyu)</h4>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">Banner, geçiş ve açılış reklamları kalıcı olarak kapanır.</p>
           </div>
         </div>
         <div class="p-3 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-100 dark:border-gray-600 flex items-start gap-3">
@@ -2170,8 +2207,8 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
           </div>
           <div>
-            <h4 class="text-xs font-bold text-gray-900 dark:text-white">Kesintisiz Odaklanma</h4>
-            <p class="text-[11px] text-gray-500 dark:text-gray-400">Deneme sınavları ve soru çözümlerinde dikkatiniz asla bölünmez.</p>
+            <h4 class="text-xs font-bold text-gray-900 dark:text-white">Kesintisiz Odak &amp; Hızlı Analiz</h4>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">Video izlemeden zayıf konu analizleri ve taktik rehberlerine anında erişim.</p>
           </div>
         </div>
         <div class="p-3 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-100 dark:border-gray-600 flex items-start gap-3">
@@ -2179,8 +2216,8 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
           </div>
           <div>
-            <h4 class="text-xs font-bold text-gray-900 dark:text-white">Tüm Taktik ve Analizler Açık</h4>
-            <p class="text-[11px] text-gray-500 dark:text-gray-400">Video izlemeden kişiye özel tüm analizlere anında tam erişim.</p>
+            <h4 class="text-xs font-bold text-gray-900 dark:text-white">2027 Deneme &amp; Kelime Güncellemeleri Dahil</h4>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">Sınırsız PDF içe aktarma ve gelecek 2027 içerik güncellemeleri ek ücretsiz.</p>
           </div>
         </div>
       </div>
@@ -2191,11 +2228,11 @@
         <button id="purchaseAdFreeBtn" type="button" onclick="ydsApp.purchaseAdFree()" class="w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md shadow-amber-500/25 transition transform active:scale-98 flex items-center justify-between">
           <span class="flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-            <span>Reklamsız Sürüme Geç</span>
+            <span>ExamGo Pro'ya Geç</span>
           </span>
-          <span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide" id="adFreePriceTag">₺23,99</span>
+          <span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide" id="adFreePriceTag">₺49,99</span>
         </button>
-        <p class="text-center text-[11px] text-gray-400 dark:text-gray-500">Tek seferlik ödeme ile tüm reklamları kalıcı olarak kaldırın</p>
+        <p class="text-center text-[11px] text-gray-500 dark:text-gray-400">Abonelik yok • Tek kahve fiyatına tüm 2027 sınav dönemi boyunca sınırsız kullan</p>
 
         <!-- Satın Alımları Geri Yükle -->
         <button type="button" onclick="ydsApp.restorePurchases()" class="w-full text-center text-[11px] font-semibold text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 py-1 transition">
@@ -2579,14 +2616,34 @@
   <!-- Oturum İçi Reklamsız Sürüm Teklif Şeridi (Günde max 1 kez) -->
   <div id="premiumNudgeBar" class="hidden fixed left-3 right-3 sm:left-auto sm:right-6 sm:max-w-sm z-[95] p-3.5 rounded-2xl bg-slate-900/95 dark:bg-gray-800/95 text-white border border-amber-400/40 shadow-2xl backdrop-blur-md flex items-center justify-between gap-3 animate-in fade-in duration-200">
     <div class="min-w-0">
-      <p class="text-xs font-extrabold text-amber-300">Reklamsız Kesintisiz YDS</p>
-      <p class="text-[11px] text-slate-200 leading-snug">Tüm banner ve geçiş reklamlarını tek seferlik ₺23,99 ile kaldır.</p>
+      <p class="text-xs font-extrabold text-amber-300">ExamGo Pro — Reklamsız YDS</p>
+      <p class="text-[11px] text-slate-200 leading-snug">Abonelik yok! Tüm reklamları tek seferlik ömür boyu ₺49,99 ile kaldır.</p>
     </div>
     <div class="flex items-center gap-1.5 flex-shrink-0">
       <button type="button" onclick="ydsApp.openAdFreeModal(); ydsApp.dismissPremiumNudge();" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-xs active:scale-95 transition">İncele</button>
       <button type="button" onclick="ydsApp.dismissPremiumNudge()" class="p-1.5 rounded-lg text-slate-400 hover:text-white transition" title="Kapat">&times;</button>
     </div>
   </div>
+
+  <!-- 2 Aşamalı Akıllı Yorum Diyaloğu (Native Dialog) -->
+  <dialog id="softReviewDialog" closedby="any" aria-labelledby="softReviewTitle" class="rounded-3xl p-0 bg-transparent max-w-sm w-[92vw] backdrop:bg-black/60 backdrop:backdrop-blur-xs m-auto shadow-2xl">
+    <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-gray-700 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0 text-xl">⭐</div>
+          <div>
+            <h3 id="softReviewTitle" class="text-base font-black text-gray-900 dark:text-white leading-snug">ExamGo ile YDS hazırlığın nasıl gidiyor?</h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Geri bildirimin uygulamayı senin için daha iyi yapmamıza yardımcı olur.</p>
+          </div>
+        </div>
+        <button type="button" onclick="ydsApp.closeSoftReviewDialog()" aria-label="Kapat" class="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition text-lg leading-none">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="ydsApp.handleSoftReviewFeedback()" class="py-2.5 px-3 rounded-2xl text-xs font-bold border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition">Geliştirilebilir</button>
+        <button type="button" onclick="ydsApp.handleSoftReviewPositive()" class="py-2.5 px-3 rounded-2xl text-xs font-black bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-sm transition active:scale-95">Harika Gidiyor! ⭐</button>
+      </div>
+    </div>
+  </dialog>
 
   <script src="analytics-service.js"></script>
   <script src="growth-service.js"></script>

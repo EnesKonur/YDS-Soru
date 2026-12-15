@@ -4,6 +4,8 @@
 class ExamGoGrowthService {
   constructor() {
     this.REVIEW_COOLDOWN_MS = 90 * 24 * 60 * 60 * 1000; // 90 gün
+    this.SOFT_REVIEW_DECLINE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000; // 30 gün
+    this.APP_DOWNLOAD_URL = 'https://eneskonur.github.io/indir';
     this.REMINDER_IDS = [1001, 1002];
   }
 
@@ -96,7 +98,27 @@ class ExamGoGrowthService {
     return true;
   }
 
-  // --- 2. Uygulama İçi Puanlama (In-App Review) ---
+  // --- 2. Uygulama İçi Puanlama (In-App Review & Akıllı Ön-Soru) ---
+  canPromptSoftReview() {
+    try {
+      if (localStorage.getItem('examgo_review_completed') === 'true') return false;
+      const lastPrompt = parseInt(localStorage.getItem('examgo_last_review_prompt_ts') || '0', 10) || 0;
+      if (Date.now() - lastPrompt < this.REVIEW_COOLDOWN_MS) return false;
+      const lastDeclined = parseInt(localStorage.getItem('examgo_review_declined_ts') || '0', 10) || 0;
+      if (Date.now() - lastDeclined < this.SOFT_REVIEW_DECLINE_COOLDOWN_MS) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  recordSoftReviewDecline() {
+    try {
+      localStorage.setItem('examgo_review_declined_ts', String(Date.now()));
+    } catch {}
+    window.examgoAnalytics?.logEvent('soft_review_declined');
+  }
+
   async maybeRequestReview(reason = 'milestone') {
     try {
       const lastPrompt = parseInt(localStorage.getItem('examgo_last_review_prompt_ts') || '0', 10) || 0;
@@ -110,6 +132,7 @@ class ExamGoGrowthService {
       }
 
       localStorage.setItem('examgo_last_review_prompt_ts', String(Date.now()));
+      localStorage.setItem('examgo_review_completed', 'true');
       window.examgoAnalytics?.logEvent('review_prompt_requested', { reason });
       return true;
     } catch (err) {
@@ -133,7 +156,7 @@ class ExamGoGrowthService {
     ctx.closePath();
   }
 
-  renderShareCardDataUrl({ badge, title, bigMetric, subMetric, stats = [], footerNote = 'ExamGo • YDS / YÖKDİL / YDT Soru Bankası' }) {
+  renderShareCardDataUrl({ badge, title, bigMetric, subMetric, stats = [], footerNote = 'ExamGo • eneskonur.github.io/indir' }) {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1080;
@@ -224,7 +247,10 @@ class ExamGoGrowthService {
 
   async shareResultCard(cardOptions) {
     const shareTitle = cardOptions?.title || 'ExamGo Başarım';
-    const shareText = cardOptions?.shareText || `${shareTitle} - ${cardOptions?.bigMetric || ''} | ExamGo YDS/YÖKDİL/YDT`;
+    const rawText = cardOptions?.shareText || `${shareTitle} - ${cardOptions?.bigMetric || ''} | ExamGo YDS/YÖKDİL/YDT`;
+    const shareText = rawText.includes('eneskonur.github.io/indir')
+      ? rawText
+      : `${rawText}\n\nSen de ücretsiz dene 👉 ${this.APP_DOWNLOAD_URL}?src=sharecard`;
 
     try {
       const dataUrl = this.renderShareCardDataUrl(cardOptions || {});
@@ -285,6 +311,43 @@ class ExamGoGrowthService {
         return false;
       }
       console.warn('[GrowthService] Paylaşım uyarısı:', err);
+    }
+    return false;
+  }
+
+  async shareAppInvite() {
+    const title = 'ExamGo — YDS / YÖKDİL / YDT Hazırlık';
+    const text = `YDS, YÖKDİL ve YDT'ye 13 özgün deneme, kelimeye göre soru filtreleme ve 5 dk Sprint ile ücretsiz hazırlanıyorum! Sen de dene: ${this.APP_DOWNLOAD_URL}?src=invite`;
+    try {
+      const SharePlugin = window.Capacitor?.Plugins?.Share;
+      if (this.isNative() && SharePlugin && typeof SharePlugin.share === 'function') {
+        await SharePlugin.share({
+          title,
+          text,
+          url: `${this.APP_DOWNLOAD_URL}?src=invite`,
+          dialogTitle: 'ExamGo Uygulamasını Paylaş'
+        });
+        window.examgoAnalytics?.logEvent('app_invite_shared', { channel: 'native' });
+        return true;
+      }
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title, text, url: `${this.APP_DOWNLOAD_URL}?src=invite` });
+        window.examgoAnalytics?.logEvent('app_invite_shared', { channel: 'web_share' });
+        return true;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        window.examgoAnalytics?.logEvent('app_invite_shared', { channel: 'clipboard' });
+        alert('Davet bağlantısı kopyalandı! Arkadaşına yapıştırıp gönderebilirsin.');
+        return true;
+      }
+    } catch (err) {
+      if (err && String(err.message || err).toLowerCase().includes('cancel')) {
+        return false;
+      }
+      console.warn('[GrowthService] Davet paylaşım uyarısı:', err);
     }
     return false;
   }

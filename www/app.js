@@ -125,6 +125,8 @@ class YDSApp {
     this.updateNotesCountBadge();
     this.populateFilterDropdowns();
     this.initDailyTip();
+    this.initExamCountdown();
+    this.initSoftReviewDialog();
     this.showHomeView();
 
     // İlk açılış isim karşılama kontrolü (UMP/ATT izni tamamlandıktan sonra, engellemeden)
@@ -1576,6 +1578,12 @@ class YDSApp {
     if (!this.isExamMode && !this.isSprintMode) {
       window.ydsAdService?.onQuestionAnswered();
       this.queueStatSubmission(q, isCorrect);
+      if (isCorrect) {
+        const totalPracticeCorrect = Object.values(this.practiceAnswers || {}).filter(a => a && a.isCorrect).length;
+        if (totalPracticeCorrect === 10 || (totalPracticeCorrect > 10 && totalPracticeCorrect % 25 === 0)) {
+          setTimeout(() => this.triggerSoftReviewPrompt('practice_milestone'), 900);
+        }
+      }
     }
 
     // Sınav modundaysa ilerleme rozetini güncelle
@@ -2913,7 +2921,7 @@ class YDSApp {
       window.ydsAdService?.showInterstitial();
       window.examgoAnalytics?.logEvent('exam_completed', { exam: sessionKey, score: ydsScore, correct: correctCount });
       if (ydsScore >= 60) {
-        window.examgoGrowth?.maybeRequestReview('exam_completed');
+        this.triggerSoftReviewPrompt('exam_completed');
       }
     }
 
@@ -3270,6 +3278,7 @@ class YDSApp {
     this.updateContinueSessionUI();
     this.updateWeakTopicCoachUI();
     this.updateYdsScoreTargetUI?.();
+    this.updateExamCountdownUI?.();
     this.updateSprintHomeBadgeUI?.();
     this.updateMistakeMelterHomeUI?.();
   }
@@ -3844,10 +3853,11 @@ class YDSApp {
 
     const btn = document.getElementById("purchaseAdFreeBtn");
     const priceTag = document.getElementById("adFreePriceTag");
-    const currentPrice = priceTag ? priceTag.textContent : "₺23,99";
+    const currentPrice = priceTag ? priceTag.textContent : "₺49,99";
 
     if (Billing && typeof Billing.purchase === 'function') {
       try {
+        window.examgoAnalytics?.logEvent('premium_purchase_started', { platform: storeName, price: currentPrice });
         if (btn) {
           btn.disabled = true;
           btn.innerHTML = `<span class="flex items-center gap-2"><span>${storeName} Bağlanıyor...</span></span><span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide">${currentPrice}</span>`;
@@ -3857,25 +3867,26 @@ class YDSApp {
 
         if (btn) {
           btn.disabled = false;
-          btn.innerHTML = `<span class="flex items-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>Reklamsız Sürüme Geç</span></span><span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide" id="adFreePriceTag">${currentPrice}</span>`;
+          btn.innerHTML = `<span class="flex items-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>ExamGo Pro'ya Geç</span></span><span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide" id="adFreePriceTag">${currentPrice}</span>`;
         }
 
         if (res && (res.success || res.isAdFree)) {
           window.ydsAdService?.setAdFree(true);
           this.updateAdFreeUI();
-          window.examgoAnalytics?.logEvent('premium_purchased', { platform: storeName });
-          alert("Examgo Premium başarıyla satın alındı ve aktif edildi.");
+          window.examgoAnalytics?.logEvent('premium_purchased', { platform: storeName, price: currentPrice });
+          alert("ExamGo Pro başarıyla satın alındı ve aktif edildi.");
         }
       } catch (err) {
         console.warn(`${storeName} satın alma hatası/iptal:`, err);
         if (btn) {
           btn.disabled = false;
-          btn.innerHTML = `<span class="flex items-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>Reklamsız Sürüme Geç</span></span><span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide" id="adFreePriceTag">${currentPrice}</span>`;
+          btn.innerHTML = `<span class="flex items-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>ExamGo Pro'ya Geç</span></span><span class="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold tracking-wide" id="adFreePriceTag">${currentPrice}</span>`;
         }
         const msg = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
         if (msg && (msg.toLowerCase().includes("iptal") || msg.toLowerCase().includes("cancel"))) {
-          // İptal edildi, sessizce çık
+          window.examgoAnalytics?.logEvent('premium_purchase_cancelled', { platform: storeName });
         } else {
+          window.examgoAnalytics?.logEvent('premium_purchase_failed', { platform: storeName });
           alert(`${storeName} satın alma işlemi gerçekleştirilemedi:\n` + msg);
         }
       }
@@ -4302,6 +4313,13 @@ class YDSApp {
     if (modal) modal.classList.remove("hidden");
     
     this.renderDailyQuestion();
+
+    if (isCorrect) {
+      const totalAnswered = Object.keys({ ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) }).length;
+      if (totalAnswered >= 5) {
+        setTimeout(() => this.triggerSoftReviewPrompt('daily_question_correct'), 1100);
+      }
+    }
   }
 
   closeDailyQuestion() {
@@ -4431,6 +4449,13 @@ class YDSApp {
     }
 
     this.renderDailyQuestion();
+
+    if (isCorrect) {
+      const totalAnswered = Object.keys({ ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) }).length;
+      if (totalAnswered >= 5) {
+        setTimeout(() => this.triggerSoftReviewPrompt('daily_question_correct'), 1100);
+      }
+    }
     
     // Konfeti veya ses efekti eklenebilir
     if (this.soundEnabled && typeof window.AudioContext !== 'undefined') {
@@ -4660,7 +4685,7 @@ class YDSApp {
     this.updateReminderBannerUI();
 
     if (this.streakData.currentStreak === 3 || this.streakData.currentStreak === 7) {
-      window.examgoGrowth?.maybeRequestReview('streak_milestone');
+      this.triggerSoftReviewPrompt('streak_milestone');
     }
   }
 
@@ -5483,6 +5508,9 @@ class YDSApp {
     if (rateEl) rateEl.textContent = `%${pct}`;
     window.ydsAdService?.showInterstitial();
     window.examgoAnalytics?.logEvent('vocab_quiz_completed', { score_pct: pct, correct: state.correct });
+    if (pct >= 70) {
+      setTimeout(() => this.triggerSoftReviewPrompt('vocab_quiz_success'), 1400);
+    }
 
     if (missedBox) {
       if (state.missed.length === 0) {
@@ -5899,7 +5927,7 @@ class YDSApp {
     window.ydsAdService?.showInterstitial();
     window.examgoAnalytics?.logEvent('sprint_completed', { score_pct: scorePct, correct });
     if (scorePct >= 70) {
-      window.examgoGrowth?.maybeRequestReview('sprint_success');
+      this.triggerSoftReviewPrompt('sprint_success');
     }
 
     const modal = document.getElementById("sprintResultModal");
@@ -7051,7 +7079,7 @@ class YDSApp {
         { label: "YANLIŞ", value: d.wrongCount },
         { label: "NET SÜRE", value: d.netTimeStr }
       ],
-      shareText: `ExamGo'da ${d.examTitle} sınavından ${Number(d.ydsScore).toFixed(2)} YDS puanı aldım! (${d.correctCount} Doğru / ${d.wrongCount} Yanlış)`
+      shareText: `ExamGo'da ${d.examTitle} sınavından ${Number(d.ydsScore).toFixed(2)} YDS puanı aldım! (${d.correctCount} Doğru / ${d.wrongCount} Yanlış)\n\nSen de ücretsiz dene 👉 https://eneskonur.github.io/indir?src=scorecard`
     });
   }
 
@@ -7072,7 +7100,7 @@ class YDSApp {
         { label: "YANLIŞ", value: d.wrong },
         { label: "SÜRE", value: d.timeStr }
       ],
-      shareText: `ExamGo 5 Dakikalık YDS Sprint'te %${d.scorePct} başarı yakaladım! (${d.timeStr})`
+      shareText: `ExamGo 5 Dakikalık YDS Sprint'te %${d.scorePct} başarı yakaladım! (${d.timeStr})\n\nSen de hızını test et 👉 https://eneskonur.github.io/indir?src=sprint`
     });
   }
 
@@ -7090,8 +7118,123 @@ class YDSApp {
         { label: "ÇÖZÜLEN", value: `${totalSolved}` },
         { label: "HEDEF", value: `${this.ydsScoreTarget || 70}+` }
       ],
-      shareText: `ExamGo'da ${streak} günlük kesintisiz YDS çalışma serisine ulaştım! Toplam ${totalSolved} soru çözdüm.`
+      shareText: `ExamGo'da ${streak} günlük kesintisiz YDS çalışma serisine ulaştım! Toplam ${totalSolved} soru çözdüm.\n\nSen de seriye başla 👉 https://eneskonur.github.io/indir?src=streak`
     });
+  }
+
+  shareAppWithFriend() {
+    window.examgoGrowth?.shareAppInvite();
+  }
+
+  // --- 2027 ÖSYM Sınav Geri Sayımı ---
+  get2027ExamCatalog() {
+    return {
+      eyds1_2027: { title: "e-YDS 2027/1 (İngilizce)", date: "2027-01-16", label: "16 Ocak 2027 • Cumartesi" },
+      yokdil1_2027: { title: "2027-YÖKDİL/1 Sınavı", date: "2027-02-28", label: "28 Şubat 2027 • Pazar" },
+      yds1_2027: { title: "2027-YDS/1 Sınavı", date: "2027-03-28", label: "28 Mart 2027 • Pazar" },
+      ydt_2027: { title: "2027-YDT (YKS Dil)", date: "2027-06-20", label: "20 Haziran 2027 • Pazar" }
+    };
+  }
+
+  initExamCountdown() {
+    const saved = localStorage.getItem("examgo_target_exam_2027");
+    const catalog = this.get2027ExamCatalog();
+    if (saved && catalog[saved]) {
+      this.targetExamKey = saved;
+    } else {
+      const now = Date.now();
+      const nextKey = Object.keys(catalog).find(k => new Date(catalog[k].date + "T10:15:00+03:00").getTime() > now);
+      this.targetExamKey = (nextKey === "eyds1_2027" ? "yokdil1_2027" : nextKey) || "yds1_2027";
+    }
+    this.updateExamCountdownUI();
+  }
+
+  setTargetExam(key) {
+    const catalog = this.get2027ExamCatalog();
+    if (!catalog[key]) return;
+    this.targetExamKey = key;
+    try { localStorage.setItem("examgo_target_exam_2027", key); } catch {}
+    window.examgoAnalytics?.logEvent('target_exam_changed', { exam: key });
+    this.updateExamCountdownUI();
+  }
+
+  updateExamCountdownUI() {
+    const catalog = this.get2027ExamCatalog();
+    const key = this.targetExamKey && catalog[this.targetExamKey] ? this.targetExamKey : "yokdil1_2027";
+    const info = catalog[key];
+    const targetMs = new Date(info.date + "T10:15:00+03:00").getTime();
+    const diffDays = Math.max(0, Math.ceil((targetMs - Date.now()) / (24 * 60 * 60 * 1000)));
+
+    const daysEl = document.getElementById("examCountdownDays");
+    const titleEl = document.getElementById("examCountdownTitle");
+    const dateEl = document.getElementById("examCountdownDateLabel");
+    if (daysEl) daysEl.textContent = String(diffDays);
+    if (titleEl) titleEl.textContent = `${info.title} Hedefine Hazırlan`;
+    if (dateEl) dateEl.textContent = info.label;
+
+    Object.keys(catalog).forEach(k => {
+      const btn = document.getElementById(`examTab_${k}`);
+      if (!btn) return;
+      if (k === key) {
+        btn.className = "exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white text-indigo-950 shadow-xs transition";
+      } else {
+        btn.className = "exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition";
+      }
+    });
+  }
+
+  // --- 2 Aşamalı Akıllı Yorum Diyaloğu (Modern Web Guidance Dialog + Safari Fallback) ---
+  initSoftReviewDialog() {
+    const dialog = document.getElementById("softReviewDialog");
+    if (!dialog || this._softReviewDialogBound) return;
+    this._softReviewDialogBound = true;
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      dialog.addEventListener("click", (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+                       rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+        if (!inside) dialog.close();
+      });
+    }
+    dialog.addEventListener("cancel", () => {
+      window.examgoGrowth?.recordSoftReviewDecline();
+    });
+  }
+
+  triggerSoftReviewPrompt(reason = "milestone") {
+    if (!window.examgoGrowth?.canPromptSoftReview()) return;
+    const dialog = document.getElementById("softReviewDialog");
+    if (dialog && typeof dialog.showModal === "function") {
+      if (dialog.open) return;
+      this._pendingReviewReason = reason;
+      try {
+        dialog.showModal();
+        window.examgoAnalytics?.logEvent('soft_review_shown', { reason });
+        return;
+      } catch (_) {}
+    }
+    window.examgoGrowth?.maybeRequestReview(reason);
+  }
+
+  closeSoftReviewDialog() {
+    const dialog = document.getElementById("softReviewDialog");
+    if (dialog?.open) dialog.close();
+    window.examgoGrowth?.recordSoftReviewDecline();
+  }
+
+  handleSoftReviewPositive() {
+    const dialog = document.getElementById("softReviewDialog");
+    if (dialog?.open) dialog.close();
+    window.examgoAnalytics?.logEvent('soft_review_positive', { reason: this._pendingReviewReason || 'milestone' });
+    window.examgoGrowth?.maybeRequestReview(this._pendingReviewReason || "soft_positive");
+  }
+
+  handleSoftReviewFeedback() {
+    const dialog = document.getElementById("softReviewDialog");
+    if (dialog?.open) dialog.close();
+    window.examgoGrowth?.recordSoftReviewDecline();
+    alert("Geri bildirimin bizim için çok değerli! Önerilerini 1mehmeteneskonur@gmail.com adresine iletebilirsin; bir sonraki güncellemede ekleyelim.");
   }
 
   handleHardwareBackButton() {
