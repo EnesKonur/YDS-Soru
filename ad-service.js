@@ -37,29 +37,36 @@ class YDSAdService {
       }
     };
 
-    // Dengeli-Optimize sıklık ve soğuma ayarları
+    // Orta Sıklık: İlk 10 soru balayı + 10 soruda 1 / 18 kartta 1 + 2 dk soğuma
+    this.gracePeriodQuestions = 10;
     this.practiceAnswerCount = 0;
-    this.interstitialInterval = 8;
+    this.interstitialInterval = 10;
     this.sessionQuestionsSolved = 0;
     this.vocabSwipeCount = 0;
-    this.vocabInterstitialInterval = 12;
+    this.vocabInterstitialInterval = 18;
     this.sessionVocabSwiped = 0;
 
-    // Soğuma süreleri
+    // Soğuma süreleri ve Tam Ekran Reklam Çakışma Koruması
     this.lastInterstitialTime = 0;
-    this.minInterstitialIntervalMs = 75 * 1000;
+    this.minInterstitialIntervalMs = 120 * 1000; // 2 dakika
     this.appOpenCooldownMs = 4 * 60 * 60 * 1000; // 4 saat
     this.backgroundEnteredAt = 0;
     this.sessionInterstitialCount = 0;
+    this.isFullscreenAdShowing = false;
+    this.lastFullscreenAdClosedAt = 0;
+    this.appOpenLoaded = false;
 
     // Exponential backoff retry yönetimi (max 3 deneme: 30s, 60s, 120s)
     this.retryDelays = [30000, 60000, 120000];
     this.retryCounts = { banner: 0, interstitial: 0, rewarded: 0, appOpen: 0 };
     this.retryTimers = {};
 
-    // Aktif Rewarded callback yönetimi (tek dinleyici sızıntısını önler)
+    // Aktif Rewarded callback yönetimi (tek dinleyici sızıntısı ve çift tetiklemeyi önler)
     this._activeRewardCallback = null;
     this._rewardEarnedInCurrentShow = false;
+    this._rewardCallbackInvoked = false;
+    this._rewardFlowActive = false;
+    this._rewardCancelledByUser = false;
 
     // Reklamsız Mod (Ad-Free / Premium)
     this.isAdFree = localStorage.getItem('examgo_ad_free') === 'true' || localStorage.getItem('examdil_ad_free') === 'true';
@@ -102,6 +109,76 @@ class YDSAdService {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     return true;
+  }
+
+  getLifetimeSolvedCount() {
+    try {
+      const stored = parseInt(localStorage.getItem('examgo_lifetime_solved') || '0', 10);
+      if (stored > 0) return stored;
+      const pCount = Object.keys(JSON.parse(localStorage.getItem('yds_practice_answers') || '{}')).length;
+      const eCount = Object.keys(JSON.parse(localStorage.getItem('yds_exam_answers') || '{}')).length;
+      return pCount + eCount;
+    } catch {
+      return 0;
+    }
+  }
+
+  incrementLifetimeSolvedCount() {
+    try {
+      const next = this.getLifetimeSolvedCount() + 1;
+      localStorage.setItem('examgo_lifetime_solved', String(next));
+      return next;
+    } catch {
+      return 0;
+    }
+  }
+
+  isInGracePeriod() {
+    if (this.isAdFree) return true;
+    return this.getLifetimeSolvedCount() < this.gracePeriodQuestions;
+  }
+
+  _beginFullscreenAd(kind = 'interstitial') {
+    this.isFullscreenAdShowing = true;
+    this.backgroundEnteredAt = 0;
+    window.dispatchEvent(new CustomEvent('adFullscreenStart', { detail: { kind } }));
+  }
+
+  _endFullscreenAd(kind = 'interstitial') {
+    if (this.isFullscreenAdShowing) {
+      this.isFullscreenAdShowing = false;
+      this.lastFullscreenAdClosedAt = Date.now();
+      this.backgroundEnteredAt = 0;
+      window.dispatchEvent(new CustomEvent('adFullscreenEnd', { detail: { kind } }));
+    }
+  }
+
+  _showAdLoadingOverlay(show = true, message = 'Ödüllü video hazırlanıyor...') {
+    let overlay = document.getElementById('adLoadingOverlay');
+    if (!show) {
+      if (overlay) overlay.classList.add('hidden');
+      return;
+    }
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'adLoadingOverlay';
+      overlay.className = 'fixed inset-0 z-[260] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4';
+      overlay.innerHTML = `
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-6 max-w-xs w-full text-center space-y-4 shadow-2xl border border-gray-200 dark:border-gray-700">
+          <div class="w-12 h-12 mx-auto rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin"></div>
+          <p id="adLoadingOverlayMsg" class="text-sm font-bold text-gray-900 dark:text-white"></p>
+          <button type="button" id="adLoadingCancelBtn" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 transition">İptal</button>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelector('#adLoadingCancelBtn')?.addEventListener('click', () => {
+        this._rewardCancelledByUser = true;
+        this._showAdLoadingOverlay(false);
+      });
+    }
+    const msgEl = overlay.querySelector('#adLoadingOverlayMsg');
+    if (msgEl) msgEl.textContent = message;
+    overlay.classList.remove('hidden');
   }
 
   // --- 2 Saatlik Odak Modu (Focus Pass - Rewarded ile açılır) ---
@@ -200,7 +277,7 @@ class YDSAdService {
         Billing.queryPurchases({ productId: 'remove_ads' })
           .then((res) => {
             if (res && (res.hasPurchased || res.isAdFree)) {
-              console.log('👑 [YDSAdService] Mağaza satın alımı doğrulandı, reklamsız mod aktif ediliyor.');
+              console.log('[YDSAdService] Mağaza satın alımı doğrulandı, reklamsız mod aktif ediliyor.');
               this.setAdFree(true);
             }
           })
@@ -284,14 +361,19 @@ class YDSAdService {
         });
 
         this.isInitialized = true;
-        console.log('✅ [YDSAdService] AdMob CANLI modda başlatıldı. Platform:', this.platform);
+        console.log('[YDSAdService] AdMob CANLI modda başlatıldı. Platform:', this.platform);
 
         this.setupAdListeners(AdMob);
         this.setupAppLifecycleListeners();
         this._markConsentFlowDone();
 
-        // Açılışta SADECE alt banner yüklenir! Interstitial ve Rewarded JUST-IN-TIME (tembel) yüklenir.
+        // Açılışta SADECE alt banner yüklenir; Rewarded 4 sn sonra arka planda sessizce ısıtılır
         await this.showBanner();
+        setTimeout(() => {
+          if (this.canRequestAdsNow() && !this.rewardedLoaded) {
+            this.ensureRewardedPrepared();
+          }
+        }, 4000);
 
         // Geri dönen kullanıcılar için App Open Ad kontrolü (ilk açılışta asla çıkmaz)
         if (this.canShowAppOpen()) {
@@ -302,7 +384,7 @@ class YDSAdService {
 
         return true;
       } catch (err) {
-        console.error('❌ [YDSAdService] AdMob başlatma hatası:', err);
+        console.error('[YDSAdService] AdMob başlatma hatası:', err);
         this._markConsentFlowDone();
         return false;
       } finally {
@@ -336,8 +418,15 @@ class YDSAdService {
     try {
       AppPlugin.addListener('appStateChange', ({ isActive }) => {
         if (!isActive) {
-          this.backgroundEnteredAt = Date.now();
+          if (!this.isFullscreenAdShowing) {
+            this.backgroundEnteredAt = Date.now();
+          }
         } else {
+          // Tam ekran reklam (özellikle 30 sn ödüllü video) kapatılırken App Open reklamının üst üste binmesini engelle
+          if (this.isFullscreenAdShowing || (Date.now() - this.lastFullscreenAdClosedAt < 20000)) {
+            this.backgroundEnteredAt = 0;
+            return;
+          }
           const awayMs = this.backgroundEnteredAt > 0 ? (Date.now() - this.backgroundEnteredAt) : 0;
           this.backgroundEnteredAt = 0;
           if (awayMs >= 30000 && this.canShowAppOpen()) {
@@ -362,11 +451,15 @@ class YDSAdService {
         this.retryCounts.interstitial = 0;
       });
 
+      AdMob.addListener('interstitialAdShowed', () => {
+        this._beginFullscreenAd('interstitial');
+      });
+
       AdMob.addListener('interstitialAdDismissed', () => {
         this.interstitialLoaded = false;
         this.interstitialLoading = false;
+        this._endFullscreenAd('interstitial');
         this.sessionInterstitialCount++;
-        // Çift istek önlemi: Hemen prepareInterstitial() çağrılmaz; sonraki kullanıcı aksiyonunda tembel yüklenir.
         if (this.sessionInterstitialCount === 2 && !this.isAdFree) {
           const today = this._getTodayISO();
           if (localStorage.getItem('examgo_premium_nudge_date') !== today) {
@@ -385,6 +478,7 @@ class YDSAdService {
       AdMob.addListener('interstitialAdFailedToShow', () => {
         this.interstitialLoaded = false;
         this.interstitialLoading = false;
+        this._endFullscreenAd('interstitial');
       });
 
       AdMob.addListener('interstitialAdImpression', () => {
@@ -398,10 +492,15 @@ class YDSAdService {
         this.retryCounts.rewarded = 0;
       });
 
+      AdMob.addListener('onRewardedVideoAdShowed', () => {
+        this._beginFullscreenAd('rewarded');
+      });
+
       AdMob.addListener('onRewardedVideoAdReward', (reward) => {
         this._rewardEarnedInCurrentShow = true;
         window.examgoAnalytics?.logEvent('rewarded_earned', { platform: this.platform });
-        if (typeof this._activeRewardCallback === 'function') {
+        if (typeof this._activeRewardCallback === 'function' && !this._rewardCallbackInvoked) {
+          this._rewardCallbackInvoked = true;
           const cb = this._activeRewardCallback;
           this._activeRewardCallback = null;
           cb(reward || { amount: 1, type: 'reward' });
@@ -411,8 +510,20 @@ class YDSAdService {
       AdMob.addListener('onRewardedVideoAdDismissed', () => {
         this.rewardedLoaded = false;
         this.rewardedLoading = false;
+        this._endFullscreenAd('rewarded');
+        const earned = this._rewardEarnedInCurrentShow;
         this._activeRewardCallback = null;
         this._rewardEarnedInCurrentShow = false;
+        this._rewardFlowActive = false;
+        if (!earned) {
+          this.showWebMockToast('Ödülü açmak için videoyu sonuna kadar izlemelisiniz.');
+        }
+        // Bir sonraki ödüllü video isteğinde donma olmaması için sessizce yeniden ısıt
+        setTimeout(() => {
+          if (this.canRequestAdsNow() && !this.rewardedLoaded) {
+            this.ensureRewardedPrepared();
+          }
+        }, 5000);
       });
 
       AdMob.addListener('onRewardedVideoAdFailedToLoad', (err) => {
@@ -425,7 +536,9 @@ class YDSAdService {
       AdMob.addListener('onRewardedVideoAdFailedToShow', () => {
         this.rewardedLoaded = false;
         this.rewardedLoading = false;
+        this._endFullscreenAd('rewarded');
         this._activeRewardCallback = null;
+        this._rewardFlowActive = false;
       });
 
       AdMob.addListener('onRewardedVideoAdImpression', () => {
@@ -463,11 +576,31 @@ class YDSAdService {
       });
 
       // --- App Open Reklam Olayları ---
+      AdMob.addListener('appOpenAdLoaded', () => {
+        this.appOpenLoaded = true;
+        this.appOpenLoading = false;
+      });
+
+      AdMob.addListener('appOpenAdOpened', () => {
+        this._beginFullscreenAd('appOpen');
+      });
+
+      AdMob.addListener('appOpenAdClosed', () => {
+        this.appOpenLoaded = false;
+        this._endFullscreenAd('appOpen');
+      });
+
+      AdMob.addListener('appOpenAdFailedToShow', () => {
+        this.appOpenLoaded = false;
+        this._endFullscreenAd('appOpen');
+      });
+
       AdMob.addListener('appOpenAdImpression', () => {
         window.examgoAnalytics?.logEvent('ad_impression', { format: 'app_open', platform: this.platform });
       });
 
       AdMob.addListener('appOpenAdFailedToLoad', () => {
+        this.appOpenLoaded = false;
         this.appOpenLoading = false;
       });
     } catch (e) {
@@ -534,18 +667,22 @@ class YDSAdService {
   }
 
   async showInterstitial(force = false) {
-    if (this.isAdFree) {
+    if (this.isAdFree || this.isFullscreenAdShowing) {
+      return false;
+    }
+
+    if (!force && this.isInGracePeriod()) {
       return false;
     }
 
     if (!force && this.isFocusPassActive()) {
-      console.log('🛡️ [YDSAdService] 2 saatlik Odak Modu aktif: Geçiş reklamı atlandı.');
+      console.log('[YDSAdService] 2 saatlik Odak Modu aktif: Geçiş reklamı atlandı.');
       return false;
     }
 
     const now = Date.now();
     if (!force && (now - this.lastInterstitialTime < this.minInterstitialIntervalMs)) {
-      console.log('⏳ [YDSAdService] Geçiş reklamı soğuma süresinde, bekleniyor.');
+      console.log('[YDSAdService] Geçiş reklamı soğuma süresinde, bekleniyor.');
       return false;
     }
 
@@ -569,29 +706,35 @@ class YDSAdService {
       const AdMob = window.Capacitor?.Plugins?.AdMob;
       if (!AdMob) return false;
 
+      // Gecikmeli sürpriz reklam donmasını önle: Hazır değilse kullanıcıyı bekletme, arka planda hazırla ve dön
       if (!this.interstitialLoaded) {
-        const prepared = await this.ensureInterstitialPrepared();
-        if (!prepared) return false;
+        this.ensureInterstitialPrepared();
+        return false;
       }
 
+      this._beginFullscreenAd('interstitial');
       await AdMob.showInterstitial();
-      this.lastInterstitialTime = now;
+      this.lastInterstitialTime = Date.now();
       this.interstitialLoaded = false;
+      this._endFullscreenAd('interstitial');
       return true;
     } catch (err) {
       console.warn('[YDSAdService] Canlı geçiş reklamı gösterilemedi:', err);
       this.interstitialLoaded = false;
+      this._endFullscreenAd('interstitial');
       return false;
     }
   }
 
-  // Soru çözümünde sayaç artır, 5. soruda tembel hazırla, 8. soruda göster
+  // Soru çözümünde sayaç artır: İlk 10 soru balayı; sonra 6. soruda hazırla, 10. soruda göster
   onQuestionAnswered() {
-    if (this.isAdFree) return;
+    this.incrementLifetimeSolvedCount();
+    if (this.isAdFree || this.isInGracePeriod()) return;
+
     this.practiceAnswerCount++;
     this.sessionQuestionsSolved++;
 
-    if (this.practiceAnswerCount === 5 && !this.isFocusPassActive()) {
+    if (this.practiceAnswerCount === 6 && !this.isFocusPassActive()) {
       this.ensureInterstitialPrepared();
     }
 
@@ -599,14 +742,14 @@ class YDSAdService {
       this.practiceAnswerCount = 0;
       setTimeout(() => {
         this.showInterstitial();
-      }, 800);
+      }, 650);
     }
   }
 
-  // Ana menüye dönerken doğal geçiş reklamı
+  // Ana menüye dönerken doğal geçiş reklamı (Balayı ve min eşik korumalı)
   onNavigateHome() {
-    if (this.isAdFree) return;
-    if (this.sessionQuestionsSolved >= 3 || this.sessionVocabSwiped >= 8) {
+    if (this.isAdFree || this.isInGracePeriod()) return;
+    if (this.sessionQuestionsSolved >= 6 || this.sessionVocabSwiped >= 14) {
       this.sessionQuestionsSolved = 0;
       this.sessionVocabSwiped = 0;
       this.practiceAnswerCount = 0;
@@ -615,13 +758,13 @@ class YDSAdService {
     }
   }
 
-  // Kelime kartı çevrildiğinde: 8. kartta tembel hazırla, 12. kartta göster
+  // Kelime kartı çevrildiğinde: Balayı korumalı; 12. kartta hazırla, 18. kartta göster
   onVocabSwiped() {
-    if (this.isAdFree) return;
+    if (this.isAdFree || this.isInGracePeriod()) return;
     this.vocabSwipeCount++;
     this.sessionVocabSwiped++;
 
-    if (this.vocabSwipeCount === 8 && !this.isFocusPassActive()) {
+    if (this.vocabSwipeCount === 12 && !this.isFocusPassActive()) {
       this.ensureInterstitialPrepared();
     }
 
@@ -629,7 +772,7 @@ class YDSAdService {
       this.vocabSwipeCount = 0;
       setTimeout(() => {
         this.showInterstitial();
-      }, 500);
+      }, 450);
     }
   }
 
@@ -695,6 +838,18 @@ class YDSAdService {
       return true;
     }
 
+    if (this._rewardFlowActive || this.isFullscreenAdShowing) {
+      return false;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.showWebMockToast('Ödüllü video için internet bağlantısı gerekiyor.');
+      return false;
+    }
+
+    this._rewardFlowActive = true;
+    this._rewardCancelledByUser = false;
+
     try {
       const ready = await this.init();
       if (!ready) return false;
@@ -703,42 +858,91 @@ class YDSAdService {
       if (!AdMob) return false;
 
       if (!this.rewardedLoaded) {
-        const prepared = await this.ensureRewardedPrepared();
-        if (!prepared) {
-          alert('Ödüllü video şu anda hazırlanamadı. Lütfen internet bağlantınızı kontrol edip birkaç saniye sonra tekrar deneyin.');
+        this._showAdLoadingOverlay(true, 'Ödüllü video hazırlanıyor...');
+        const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve('timeout'), 7000));
+        const prepResult = await Promise.race([this.ensureRewardedPrepared(), timeoutPromise]);
+        this._showAdLoadingOverlay(false);
+
+        if (this._rewardCancelledByUser) {
+          return false;
+        }
+        if (prepResult !== true || !this.rewardedLoaded) {
+          this.showWebMockToast('Ödüllü video şu an yüklenemedi. Birkaç saniye sonra tekrar deneyin.');
           return false;
         }
       }
 
       this._rewardEarnedInCurrentShow = false;
+      this._rewardCallbackInvoked = false;
       this._activeRewardCallback = typeof onRewardCallback === 'function' ? onRewardCallback : null;
 
-      await AdMob.showRewardVideoAd();
+      this._beginFullscreenAd('rewarded');
+      const rewardResult = await AdMob.showRewardVideoAd();
       this.rewardedLoaded = false;
+      this._endFullscreenAd('rewarded');
+
+      // showRewardVideoAd ödül nesnesi ile resolve ederse ve listener henüz tetiklemediyse burada güvenle tamamla
+      if (rewardResult && !this._rewardCallbackInvoked && typeof this._activeRewardCallback === 'function') {
+        this._rewardEarnedInCurrentShow = true;
+        this._rewardCallbackInvoked = true;
+        const cb = this._activeRewardCallback;
+        this._activeRewardCallback = null;
+        cb(rewardResult);
+      }
       return true;
     } catch (err) {
-      console.error('[YDSAdService] Canlı ödüllü reklam gösterilemedi:', err);
+      this._showAdLoadingOverlay(false);
+      this._endFullscreenAd('rewarded');
+      const hadEarned = this._rewardEarnedInCurrentShow;
       this._activeRewardCallback = null;
       this.rewardedLoaded = false;
-      alert('Reklam yüklenirken bir sorun oluştu. Lütfen bağlantınızı kontrol edin.');
+      if (!hadEarned) {
+        console.warn('[YDSAdService] Ödüllü video tamamlanmadı:', err);
+        this.showWebMockToast('Video tamamlanmadı veya bağlantı kurulamadı. Tekrar deneyebilirsiniz.');
+      }
       return false;
+    } finally {
+      this._rewardFlowActive = false;
+      this._showAdLoadingOverlay(false);
     }
   }
 
-  // --- 3. App Open Ad (Geri Dönen Kullanıcılar, 4 Saat Soğuma) ---
+  // --- 3. App Open Ad (Geri Dönen Kullanıcılar, 4 Saat Soğuma, Tam Ekran Çakışma Korumalı) ---
   canShowAppOpen() {
     if (!this.canRequestAdsNow()) return false;
     if (!this.isInitialized) return false;
+    if (this.isFullscreenAdShowing) return false;
     if (this.launchCount <= 1) return false; // İlk kurulum / ilk açılışta asla gösterilmez
     if (this.isFocusPassActive()) return false;
-    if (window.ydsApp?.isExamMode || window.ydsApp?.isSprintMode) return false;
+    if (window.ydsApp?.isExamMode || window.ydsApp?.isSprintMode || window.ydsApp?.isMatchRushActive) return false;
 
     const now = Date.now();
+    if (now - this.lastFullscreenAdClosedAt < 120 * 1000) return false;
     const lastAppOpenTs = parseInt(localStorage.getItem('examgo_last_app_open_ts') || '0', 10) || 0;
     if (now - lastAppOpenTs < this.appOpenCooldownMs) return false;
-    if (now - this.lastInterstitialTime < 60 * 1000) return false;
+    if (now - this.lastInterstitialTime < 120 * 1000) return false;
 
     return true;
+  }
+
+  async ensureAppOpenPrepared() {
+    if (!this.canRequestAdsNow() || this.appOpenLoaded || this.appOpenLoading) return false;
+    const AdMob = window.Capacitor?.Plugins?.AdMob;
+    if (!AdMob || typeof AdMob.loadAppOpen !== 'function') return false;
+    const adId = this.getAdUnitId('appOpen');
+    if (!adId) return false;
+
+    this.appOpenLoading = true;
+    try {
+      await AdMob.loadAppOpen({ adId });
+      this.appOpenLoaded = true;
+      return true;
+    } catch (_) {
+      this.appOpenLoaded = false;
+      return false;
+    } finally {
+      this.appOpenLoading = false;
+    }
   }
 
   async maybeShowAppOpen() {
@@ -751,28 +955,38 @@ class YDSAdService {
     const adId = this.getAdUnitId('appOpen');
     if (!adId) return false;
 
-    this.appOpenLoading = true;
+    // Hazır değilse kullanıcıyı bekletip donma yapma; sadece arka planda bir sonraki dönüş için yükle
+    if (!this.appOpenLoaded) {
+      this.ensureAppOpenPrepared();
+      return false;
+    }
+
     try {
-      await AdMob.loadAppOpen({ adId });
-      let loaded = true;
       if (typeof AdMob.isAppOpenLoaded === 'function') {
         const res = await AdMob.isAppOpenLoaded({ adId });
-        loaded = !!(res && res.value);
+        if (!res || !res.value) {
+          this.appOpenLoaded = false;
+          this.ensureAppOpenPrepared();
+          return false;
+        }
       }
-      if (!loaded || !this.canShowAppOpen()) return false;
+      if (!this.canShowAppOpen()) return false;
 
+      this._beginFullscreenAd('appOpen');
       await AdMob.showAppOpen({ adId });
       const now = Date.now();
+      this.appOpenLoaded = false;
       this.lastInterstitialTime = now;
+      this._endFullscreenAd('appOpen');
       try {
         localStorage.setItem('examgo_last_app_open_ts', String(now));
       } catch {}
       return true;
     } catch (err) {
+      this.appOpenLoaded = false;
+      this._endFullscreenAd('appOpen');
       console.warn('[YDSAdService] App Open reklamı atlandı:', err);
       return false;
-    } finally {
-      this.appOpenLoading = false;
     }
   }
 
@@ -851,7 +1065,7 @@ class YDSAdService {
       this.retryCounts.banner = 0;
       return true;
     } catch (e) {
-      console.warn('⚠️ [YDSAdService] Canlı banner showBanner hatası:', e);
+      console.warn('[YDSAdService] Canlı banner showBanner hatası:', e);
       this.bannerVisible = false;
       this.scheduleRetry('banner', () => {
         if (!this.bannerVisible && !this.bannerHidden) {

@@ -30,6 +30,26 @@ class ExamGoGrowthService {
     } catch {}
   }
 
+  _buildReminderMessages() {
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: 'YDS' };
+    const srsDue = window.vocabTrainer?.getSRSStats?.()?.due || 0;
+    const streak = (() => {
+      try { return JSON.parse(localStorage.getItem('yds_streak_data') || '{}').streak || 0; } catch { return 0; }
+    })();
+
+    const morningTitle = `ExamGo • Bugünün Gerçek Çıkmış Sorusu Hazır!`;
+    const morningBody = `${profile.shortName} hedefin için bugünkü orijinal ÖSYM çıkmış sorusunu kaçırma.`;
+
+    const eveningTitle = streak > 0
+      ? `ExamGo • ${streak} Günlük Serini Koru!`
+      : `ExamGo • ${profile.shortName} Günlük 5 Dk Tekrar`;
+    const eveningBody = srsDue > 0
+      ? `Bugün tekrar zamanı gelen ${srsDue} kelimen ve günlük görevin seni bekliyor!`
+      : `${profile.shortName} için bugünün 3 görevini tamamla ve ligde yüksel!`;
+
+    return { morningTitle, morningBody, eveningTitle, eveningBody };
+  }
+
   async enableDailyReminders() {
     const LocalNotifications = window.Capacitor?.Plugins?.LocalNotifications;
     if (this.isNative() && LocalNotifications) {
@@ -51,18 +71,20 @@ class ExamGoGrowthService {
           });
         } catch (_) {}
 
+        const { morningTitle, morningBody, eveningTitle, eveningBody } = this._buildReminderMessages();
+
         await LocalNotifications.schedule({
           notifications: [
             {
               id: 1001,
-              title: 'ExamGo • Günün YDS Sorusu Hazır!',
-              body: 'Güne 1 özgün YDS sorusuyla başla ve temposunu koru.',
+              title: morningTitle,
+              body: morningBody,
               schedule: { on: { hour: 9, minute: 30 }, repeats: true, allowWhileIdle: false }
             },
             {
               id: 1002,
-              title: 'ExamGo • YDS Serini Koru!',
-              body: 'Bugünkü çalışma hedefin seni bekliyor. 5 dakikalık Sprint ile hızlan!',
+              title: eveningTitle,
+              body: eveningBody,
               schedule: { on: { hour: 20, minute: 30 }, repeats: true, allowWhileIdle: false }
             }
           ]
@@ -79,6 +101,12 @@ class ExamGoGrowthService {
     } catch {}
     window.examgoAnalytics?.logEvent('reminders_enabled');
     return true;
+  }
+
+  async refreshRemindersIfEnabled() {
+    if (this.isRemindersEnabled() && this.isNative()) {
+      await this.enableDailyReminders();
+    }
   }
 
   async disableDailyReminders() {
@@ -250,7 +278,7 @@ class ExamGoGrowthService {
     const rawText = cardOptions?.shareText || `${shareTitle} - ${cardOptions?.bigMetric || ''} | ExamGo YDS/YÖKDİL/YDT`;
     const shareText = rawText.includes('eneskonur.github.io/indir')
       ? rawText
-      : `${rawText}\n\nSen de ücretsiz dene 👉 ${this.APP_DOWNLOAD_URL}?src=sharecard`;
+      : `${rawText}\n\nSen de ücretsiz dene: ${this.APP_DOWNLOAD_URL}?src=sharecard`;
 
     try {
       const dataUrl = this.renderShareCardDataUrl(cardOptions || {});
@@ -316,8 +344,9 @@ class ExamGoGrowthService {
   }
 
   async shareAppInvite() {
-    const title = 'ExamGo — YDS / YÖKDİL / YDT Hazırlık';
-    const text = `YDS, YÖKDİL ve YDT'ye 13 özgün deneme, kelimeye göre soru filtreleme ve 5 dk Sprint ile ücretsiz hazırlanıyorum! Sen de dene: ${this.APP_DOWNLOAD_URL}?src=invite`;
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: 'YDS' };
+    const title = 'ExamGo — YDS / YÖKDİL / YDT / IELTS Hazırlık';
+    const text = `${profile.shortName} hazırlığında her gün 1 gerçek çıkmış ÖSYM sorusu, kelimeye göre soru arama ve 5 dk Sprint ile çalışıyorum! Sen de ücretsiz dene: ${this.APP_DOWNLOAD_URL}?src=invite`;
     try {
       const SharePlugin = window.Capacitor?.Plugins?.Share;
       if (this.isNative() && SharePlugin && typeof SharePlugin.share === 'function') {

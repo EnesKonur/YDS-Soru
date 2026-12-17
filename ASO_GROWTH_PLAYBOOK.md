@@ -7,10 +7,10 @@ Bu rehber, mağaza görünürlüğünü (4.493 → 30.000+ aylık gösterim), 7 
 ## 1. Google Play Store ASO Metinleri
 
 ### Uygulama Adı *(Max 30 Karakter — 28 kr)*
-`ExamGo: YDS YÖKDİL YDT Soru`
+`ExamGo: YDS YÖKDİL YDT IELTS`
 
-### Kısa Açıklama *(Max 80 Karakter — 78 kr)*
-`13 Özgün YDS Denemesi, Kelime Kartları, 5 Dk Sprint ve Hata Eritme ile Net Artır`
+### Kısa Açıklama *(Max 80 Karakter — 79 kr)*
+`Her Gün Çıkmış ÖSYM Sorusu, 13 Deneme, Kelime Arama, SRS ve 60 Sn Oyun ile Çöz`
 
 ### Uzun Açıklama *(TR YDS / YÖKDİL / YDT SEO — Politika Uyumlu)*
 > **YDS, YÖKDİL ve YDT hazırlığında hızını ve netini tek uygulamada yükselt!**
@@ -50,16 +50,16 @@ Bu rehber, mağaza görünürlüğünü (4.493 → 30.000+ aylık gösterim), 7 
 ## 2. Apple App Store ASO Metinleri
 
 ### Uygulama Adı *(Max 30 Karakter — 28 kr)*
-`ExamGo: YDS YÖKDİL YDT Soru`
+`ExamGo: YDS YÖKDİL YDT IELTS`
 
 ### Alt Başlık *(Max 30 Karakter — 28 kr)*
-`YDS Deneme, Kelime ve Taktik`
+`Çıkmış Soru, Kelime, Deneme`
 
 ### Anahtar Kelimeler (`Keywords` — Max 100 Karakter, virgülsüz boşluk yok — 98 kr)
-`yds,yökdil,ydt,ingilizce,sınav,deneme,kelime,soru,bankası,bağlaç,çeviri,okuma,gramer,hazırlık,test`
+`yds,yökdil,ydt,ielts,toefl,tıpdil,hazırlık,çıkmış,soru,kelime,deneme,bağlaç,çeviri,okuma,ingilizce`
 
 ### Tanıtım Metni (`Promotional Text` — Güncelleme gerekmeden değiştirilebilir)
-`Yeni v1.3.0: 5 Dakikalık Sprint, Hata Eritme Modu, 45+ Bağlaç Kampı ve 2 Saatlik Reklamsız Odak Modu ile YDS puanını hemen yükselt!`
+`Yeni v2.0.0: Her gün 1 Gerçek Çıkmış ÖSYM Sorusu + Son 7 Gün Arşivi, 7 İngilizce Sınav Profili (YDS/YÖKDİL/YDT/TIPDİL/IELTS), SRS Tekrar, 60 Sn Match Rush ve Arkadaş Düellosu!`
 
 ### App Store In-App Events & Google Play Promotional Content (Sınav Dönemleri)
 - **Ne zaman yayınlanmalı:** YÖKDİL İlkbahar (Şubat–Mart), YDS-1 (Mart–Nisan), YDT (Mayıs–Haziran), YÖKDİL Sonbahar (Temmuz–Ağustos), YDS-2 (Eylül–Ekim) sınavlarından **6 hafta önce**.

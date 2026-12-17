@@ -74,6 +74,27 @@ class YDSApp {
     this.meltedMistakesCount = parseInt(localStorage.getItem("yds_melted_mistakes_count") || "0", 10) || 0;
     this.grammarCampTab = "all";
 
+    // v2.0 Çoklu Sınav, Alt Sekme, Günlük Görev, XP, Teşhis, Mikro Set, Match Rush & Düello Durumu
+    this.currentMainTab = "today";
+    this.dailyArchiveOffset = 0;
+    this.isDiagnosticMode = false;
+    this.isMicroSetMode = false;
+    this.isDuelMode = false;
+    this.duelMeta = null;
+    this.duelStartTime = 0;
+    this.duelAnswers = {};
+    this.isMatchRushActive = false;
+    this.matchRushTimer = null;
+    this.matchRushSecondsLeft = 60;
+    this.matchRushScore = 0;
+    this.matchRushCombo = 1;
+    this.matchRushMatchedCount = 0;
+    this.matchRushPairs = [];
+    this.matchRushSelectedLeft = null;
+    this.matchRushSelectedRight = null;
+    this._onboardingSelectedExam = "yds";
+    this._onboardingSelectedGoal = 15;
+
     // Audio Context
     this.audioCtx = null;
 
@@ -127,23 +148,25 @@ class YDSApp {
     this.initDailyTip();
     this.initExamCountdown();
     this.initSoftReviewDialog();
+    this.initV2Experience();
     this.showHomeView();
 
-    // İlk açılış isim karşılama kontrolü (UMP/ATT izni tamamlandıktan sonra, engellemeden)
-    const scheduleNamePromptIfNeeded = () => {
+    // İlk açılış Akıllı Sınav & Hedef Onboarding kontrolü (UMP/ATT izni tamamlandıktan sonra)
+    const scheduleOnboardingIfNeeded = () => {
       if (this._namePromptHandled) return;
       this._namePromptHandled = true;
-      const dismissed = localStorage.getItem("yds_name_prompt_dismissed") === "true";
-      if (!this.userName && !dismissed) {
-        setTimeout(() => this.openNameModal(), 350);
+      const done = localStorage.getItem("examgo_v2_onboarding_done") === "true";
+      const legacyDismissed = localStorage.getItem("yds_name_prompt_dismissed") === "true";
+      if (!done && !this.userName && !legacyDismissed) {
+        setTimeout(() => this.openOnboardingDialog(), 350);
       }
     };
-    if (!this.userName) {
+    if (!this.userName && localStorage.getItem("examgo_v2_onboarding_done") !== "true") {
       if (window.ydsAdService?.consentFlowDone) {
-        scheduleNamePromptIfNeeded();
+        scheduleOnboardingIfNeeded();
       } else {
-        window.addEventListener("adConsentFlowFinished", scheduleNamePromptIfNeeded, { once: true });
-        setTimeout(scheduleNamePromptIfNeeded, 2500);
+        window.addEventListener("adConsentFlowFinished", scheduleOnboardingIfNeeded, { once: true });
+        setTimeout(scheduleOnboardingIfNeeded, 2500);
       }
     } else {
       const homeName = document.getElementById("homeUserNameText");
@@ -1390,6 +1413,7 @@ class YDSApp {
     // Kaldığın yerden devam et bilgisini kaydet
     if (this.currentView === "question") {
       this.recordCurrentSessionPosition(q);
+      this._updateSpecialSetBannerProgress?.();
     }
 
     // Açıklama / Çözüm Kartı
@@ -1546,6 +1570,11 @@ class YDSApp {
 
     this.saveUserAnswers();
     this.recordDailyActivity(1);
+    this.recordQuestProgress?.("questions", 1);
+    if (justMeltedMistake) {
+      this.recordQuestProgress?.("daily_or_melt", 1);
+    }
+    this.addXp?.(isCorrect ? 12 : 4, "question_solved");
     this.updateHomeStats();
 
     // Ses çal
@@ -1558,6 +1587,36 @@ class YDSApp {
     // Sayfayı yeniden renderla (renkler, çözüm yöntemi ve açıklama açılacak)
     this.renderQuestion();
     this.renderQuestionGrid();
+
+    if (this.isDuelMode) {
+      this.duelAnswers[q.id] = { selected: selectedOption, isCorrect, timestamp: Date.now() };
+      const allDuelDone = this.filteredQuestions.length > 0 && this.filteredQuestions.every(item => this.duelAnswers[item.id]);
+      this._syncDuelProgressToRoom?.(allDuelDone);
+      if (allDuelDone) {
+        this._stopDuelBannerTimer?.();
+        setTimeout(() => this.finishDuelMode(), 750);
+      }
+    }
+
+    if (this.isDiagnosticMode) {
+      if (!this.diagnosticSessionAnswers) this.diagnosticSessionAnswers = {};
+      this.diagnosticSessionAnswers[q.id] = { selected: selectedOption, isCorrect, timestamp: Date.now() };
+      this._updateSpecialSetBannerProgress?.();
+      const allDiagDone = this.filteredQuestions.length > 0 && this.filteredQuestions.every(item => this.diagnosticSessionAnswers[item.id] || this.userAnswers[item.id]);
+      if (allDiagDone) {
+        setTimeout(() => this.finishPlacementDiagnostic(), 750);
+      }
+    }
+
+    if (this.isMicroSetMode) {
+      if (!this.microSetAnswers) this.microSetAnswers = {};
+      this.microSetAnswers[q.id] = { selected: selectedOption, isCorrect, timestamp: Date.now() };
+      this._updateSpecialSetBannerProgress?.();
+      const allMicroDone = this.filteredQuestions.length > 0 && this.filteredQuestions.every(item => this.microSetAnswers[item.id] || this.userAnswers[item.id]);
+      if (allMicroDone) {
+        setTimeout(() => this.finishMicroSetMode(), 750);
+      }
+    }
 
     if (this.isSprintMode) {
       this.updateSprintBannerUI();
@@ -1574,8 +1633,8 @@ class YDSApp {
       this.updateMistakeMelterBannerUI();
     }
 
-    // Normal serbest soru çözme modunda periyodik geçiş reklamı kontrolü (her 20 soruda bir)
-    if (!this.isExamMode && !this.isSprintMode) {
+    // Normal serbest soru çözme modunda periyodik geçiş reklamı kontrolü
+    if (!this.isExamMode && !this.isSprintMode && !this.isDuelMode && !this.isDiagnosticMode && !this.isMicroSetMode) {
       window.ydsAdService?.onQuestionAnswered();
       this.queueStatSubmission(q, isCorrect);
       if (isCorrect) {
@@ -1709,6 +1768,9 @@ class YDSApp {
 
     // Soru Notu Hatırlatıcısı (Çözüm Alanında)
     this.updateQuestionNoteUI(q);
+
+    // Ortak Çözüm Odası: Arkadaşlarının Bu Sorudaki Canlı Cevapları
+    this.renderDuelQuestionPeersSection?.(q);
   }
 
   // --- Kelimeye Tıklayınca Açılan Sözlük Penceresi ---
@@ -1855,9 +1917,14 @@ class YDSApp {
   }
 
   updateLearningPoolBadge() {
+    const count = this.learningPool.length;
     const badge = document.getElementById("learningPoolCountBadge");
     if (badge) {
-      badge.textContent = this.learningPool.length;
+      badge.textContent = count;
+    }
+    const hubBadge = document.getElementById("vocabHubPoolCount");
+    if (hubBadge) {
+      hubBadge.textContent = String(count);
     }
   }
 
@@ -2136,6 +2203,9 @@ class YDSApp {
           this.saveLearningPool();
           this.updateLearningPoolBadge();
           this.renderLearningPoolList();
+          this.recordDailyActivity(1);
+          this.recordQuestProgress?.("vocab", 1);
+          this.addXp?.(6, "flashcard");
         }
 
         if (this.learningPool.length === 0) {
@@ -2820,7 +2890,16 @@ class YDSApp {
 
     if (percentBadge) {
       const accuracy = totalAnswered > 0 ? Math.round((correctCount / totalAnswered) * 100) : 0;
-      percentBadge.textContent = `%${accuracy} Başarı Oranı`;
+      const activeProfileId = window.examProfileManager?.getSelectedProfileId?.() || "yds";
+      if (activeProfileId === "ydt") {
+        const ydtNet = Math.max(0, correctCount - wrongCount * 0.25);
+        percentBadge.textContent = `%${accuracy} Başarı • YDT ${ydtNet.toFixed(2)} Net`;
+      } else if (activeProfileId === "ielts_toefl" && window.examProfileManager) {
+        const band = window.examProfileManager.percentToIeltsBand(ydsScore);
+        percentBadge.textContent = `%${accuracy} Başarı • IELTS Band ${band.toFixed(1)}`;
+      } else {
+        percentBadge.textContent = `%${accuracy} Başarı Oranı`;
+      }
     }
 
     if (correctEl) correctEl.textContent = correctCount;
@@ -3113,55 +3192,26 @@ class YDSApp {
       document.getElementById("examModeBanner")?.classList.add("hidden");
     }
 
-    const homeView = document.getElementById("homeView");
-    const questionView = document.getElementById("questionView");
-    const reportView = document.getElementById("reportView");
-
-    if (homeView) homeView.classList.remove("hidden");
-    if (questionView) questionView.classList.add("hidden");
-    if (reportView) reportView.classList.add("hidden");
-
-    // Header ve Filtre Çubuğu: Ana Menü tertemiz ve sade olmalı
-    document.getElementById("headerSearchContainer")?.classList.add("hidden");
-    document.getElementById("filterBarContainer")?.classList.add("hidden");
-    document.getElementById("searchScopeFilterWrapper")?.classList.add("hidden");
-    document.getElementById("searchScopeFilterWrapper")?.classList.remove("flex");
-    document.getElementById("headerBackHomeBtn")?.classList.add("hidden");
-    document.getElementById("headerBackHomeBtn")?.classList.remove("inline-flex");
-    document.getElementById("headerBrandTitle")?.classList.remove("hidden");
-    document.getElementById("navReportBtn")?.classList.add("hidden");
-    document.getElementById("navReportBtn")?.classList.remove("inline-flex");
-
     const lastViewBeforeHome = this.currentView;
     this.previousView = this.currentView;
-    const poolLabelH = document.getElementById("poolBtnLabel");
-    if (poolLabelH) {
-      poolLabelH.textContent = "Kelime Havuzum";
-    }
-    this.currentView = "home";
-    this.expandHeaderBars?.();
-    this.updateHomeStats();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    this.switchMainTab(this.currentMainTab && this.currentMainTab !== "profile" ? this.currentMainTab : "today", true);
 
     // Soru çözme veya kelime çalışmasından ana menüye dönerken doğal geçiş reklamı
     if (lastViewBeforeHome === "question" || lastViewBeforeHome === "vocab") {
       window.ydsAdService?.onNavigateHome();
     }
 
-    // Ana ekranda alt banner reklamının aktif kalmasını sağla
     window.ydsAdService?.showBanner();
   }
 
   showQuestionView(mode = "practice") {
     window.ydsAdService?.resetQuestionSession();
     window.ydsAdService?.showBanner();
-    const homeView = document.getElementById("homeView");
-    const questionView = document.getElementById("questionView");
-    const reportView = document.getElementById("reportView");
-
-    if (homeView) homeView.classList.add("hidden");
-    if (questionView) questionView.classList.remove("hidden");
-    if (reportView) reportView.classList.add("hidden");
+    ["homeView", "studyHubView", "vocabHubView", "searchHubView", "reportView", "vocabTrainingView"].forEach((id) => {
+      document.getElementById(id)?.classList.add("hidden");
+    });
+    document.getElementById("questionView")?.classList.remove("hidden");
+    document.getElementById("bottomTabBar")?.classList.add("hidden");
 
     // Header ve Filtre Çubuğu: Soru Çözüm Modunda Arama ve Filtreler aktif
     document.getElementById("headerSearchContainer")?.classList.remove("hidden");
@@ -3209,7 +3259,7 @@ class YDSApp {
         modeBadge.textContent = "Alıştırma Modu (Bağımsız Havuz)";
         modeBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
       } else if (mode === "exam") {
-        modeBadge.textContent = this.currentExamName || (this.currentExamYear ? this.currentExamYear + ' YDS' : 'YDS Tam Deneme');
+        modeBadge.textContent = this.currentExamName || (this.currentExamYear ? this.currentExamYear + ' Denemesi' : '80 Soruluk Tam Deneme');
         modeBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
       } else {
         modeBadge.textContent = "Soru Bankası";
@@ -3224,34 +3274,8 @@ class YDSApp {
     if (this.isExamMode) {
       this.pauseExamSmartTimer();
     }
-
-    const homeView = document.getElementById("homeView");
-    const questionView = document.getElementById("questionView");
-    const reportView = document.getElementById("reportView");
-
-    if (homeView) homeView.classList.add("hidden");
-    if (questionView) questionView.classList.add("hidden");
-    if (reportView) reportView.classList.remove("hidden");
-
-    // Header ve Filtre Çubuğu: Rapor ekranında arama & filtre yok, Ana Menüye dönüş var
-    document.getElementById("headerSearchContainer")?.classList.add("hidden");
-    document.getElementById("filterBarContainer")?.classList.add("hidden");
-    document.getElementById("headerBackHomeBtn")?.classList.remove("hidden");
-    document.getElementById("headerBackHomeBtn")?.classList.add("inline-flex");
-    document.getElementById("headerBrandTitle")?.classList.remove("hidden");
-    document.getElementById("navReportBtn")?.classList.add("hidden");
-    document.getElementById("navReportBtn")?.classList.remove("inline-flex");
-
     this.previousView = this.currentView;
-    const poolLabelR = document.getElementById("poolBtnLabel");
-    if (poolLabelR) {
-      poolLabelR.classList.add("hidden");
-      poolLabelR.classList.remove("inline");
-    }
-    this.currentView = "report";
-    this.renderReportView();
-    window.ydsAdService?.showBanner();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    this.switchMainTab("profile");
   }
 
   updateHomeStats() {
@@ -3383,7 +3407,7 @@ class YDSApp {
       { name: "Dilbilgisi & Zamanlar (Grammar & Tenses)", match: ["dilbilgisi", "grammar", "tenses", "preposition"] },
       { name: "Cloze Test (Parça İçi Boşluk)", match: ["cloze"] },
       { name: "Cümle Tamamlama (Sentence Completion)", match: ["cümle tamamlama", "sentence"] },
-      { name: "Çeviri (İngilizce ↔ Türkçe)", match: ["çeviri", "translation"] },
+      { name: "Çeviri (İngilizce - Türkçe)", match: ["çeviri", "translation"] },
       { name: "Okuma Parçaları (Reading Passages)", match: ["okuma", "parça", "reading"] },
       { name: "Diyalog Tamamlama (Dialogue)", match: ["diyalog", "dialogue"] },
       { name: "Anlamca En Yakın Cümle (Restatement)", match: ["anlamca en yakın", "restatement"] },
@@ -4025,6 +4049,13 @@ class YDSApp {
     localStorage.removeItem("yds_melted_mistakes_count");
     localStorage.removeItem("yds_streak_data");
     localStorage.removeItem("examgo_app_font_scale");
+    localStorage.removeItem("examgo_vocab_srs");
+    localStorage.removeItem("learned_vocab");
+    localStorage.removeItem("examgo_xp_data");
+    localStorage.removeItem("examgo_daily_quests");
+    localStorage.removeItem("examgo_match_rush_best");
+    localStorage.removeItem("examgo_last_diagnostic");
+    localStorage.removeItem("examgo_recent_duel_rooms");
 
     this.practiceAnswers = {};
     this.examAnswers = {};
@@ -4039,6 +4070,20 @@ class YDSApp {
     this.appFontScale = "system";
     this.applyAppFontScale("system");
     this.updateAppFontScaleUI();
+
+    if (window.vocabTrainer) {
+      window.vocabTrainer.learnedVocab = new Set();
+      window.vocabTrainer.srsMap = {};
+      window.vocabTrainer.saveLearnedVocab?.();
+      window.vocabTrainer.saveSRSData?.();
+      window.vocabTrainer.prepareQueue?.("recommended");
+    }
+    const diagPill = document.getElementById("diagnosticStatusPill");
+    if (diagPill) diagPill.textContent = "6 Soru";
+    const rushBestBadge = document.getElementById("matchRushBestBadge");
+    if (rushBestBadge) rushBestBadge.textContent = "Rekor: 0 Puan";
+    this.updateXpUI?.();
+    this.renderDailyQuestsUI?.();
 
     this.updateStats();
     this.updateHomeStats();
@@ -4307,19 +4352,13 @@ class YDSApp {
   }
 
   // --- Günün Sorusu Sistemi ---
-  openDailyQuestion() {
+  openDailyQuestion(dayOffset = 0) {
     this.lockScroll();
+    this.dailyArchiveOffset = Math.max(0, Math.min(7, Number(dayOffset) || 0));
     const modal = document.getElementById("dailyQuestionModal");
     if (modal) modal.classList.remove("hidden");
-    
-    this.renderDailyQuestion();
 
-    if (isCorrect) {
-      const totalAnswered = Object.keys({ ...(this.practiceAnswers || {}), ...(this.examAnswers || {}) }).length;
-      if (totalAnswered >= 5) {
-        setTimeout(() => this.triggerSoftReviewPrompt('daily_question_correct'), 1100);
-      }
-    }
+    this.renderDailyQuestion();
   }
 
   closeDailyQuestion() {
@@ -4328,49 +4367,132 @@ class YDSApp {
     if (modal) modal.classList.add("hidden");
   }
 
+  _getDailyArchiveDateObj(offset = 0) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - Math.max(0, Number(offset) || 0));
+    return d;
+  }
+
+  _getDailyDateIsoKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  isDailyArchiveUnlocked(offset = 0) {
+    if (offset === 0) return true; // Bugünün çıkmış sorusu daima ücretsiz
+    if (window.ydsAdService?.isAdFree) return true;
+    const d = this._getDailyArchiveDateObj(offset);
+    const iso = this._getDailyDateIsoKey(d);
+    try {
+      const unlocked = JSON.parse(localStorage.getItem('examgo_unlocked_daily_dates') || '[]');
+      return Array.isArray(unlocked) && unlocked.includes(iso);
+    } catch {
+      return false;
+    }
+  }
+
+  unlockDailyArchiveDayWithAd(offset) {
+    const d = this._getDailyArchiveDateObj(offset);
+    const iso = this._getDailyDateIsoKey(d);
+    window.ydsAdService?.showRewarded(() => {
+      try {
+        const unlocked = JSON.parse(localStorage.getItem('examgo_unlocked_daily_dates') || '[]');
+        const arr = Array.isArray(unlocked) ? unlocked : [];
+        if (!arr.includes(iso)) arr.push(iso);
+        localStorage.setItem('examgo_unlocked_daily_dates', JSON.stringify(arr.slice(-30)));
+      } catch {}
+      window.examgoAnalytics?.logEvent('daily_authentic_unlocked', { offset });
+      this.renderDailyQuestion();
+    });
+  }
+
+  renderDailyArchiveStrip() {
+    const strip = document.getElementById("dailyArchiveStrip");
+    if (!strip) return;
+    let html = "";
+    for (let i = 0; i <= 7; i++) {
+      const d = this._getDailyArchiveDateObj(i);
+      const isSelected = i === (this.dailyArchiveOffset || 0);
+      const unlocked = this.isDailyArchiveUnlocked(i);
+      const answeredKey = "yds_daily_" + d.toLocaleDateString("tr-TR");
+      const solved = !!localStorage.getItem(answeredKey);
+      const label = i === 0 ? "Bugün" : (i === 1 ? "Dün" : `${d.getDate()}.${d.getMonth() + 1}`);
+      const statusLabel = solved ? "(Bitti) " : (!unlocked ? "(Kilitli) " : "");
+      const cls = isSelected
+        ? "bg-indigo-600 text-white shadow-xs border-indigo-600"
+        : "bg-gray-100 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:bg-indigo-50";
+      html += `<button type="button" onclick="ydsApp.dailyArchiveOffset=${i}; ydsApp.renderDailyQuestion();" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border whitespace-nowrap shrink-0 transition ${cls}">${statusLabel}${label}</button>`;
+    }
+    strip.innerHTML = html;
+  }
+
   renderDailyQuestion() {
     const container = document.getElementById("dailyQuestionContent");
     if (!container) return;
 
-    const today = new Date();
-    const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
-    
-    // Use the authentic YDS question pool
+    this.renderDailyArchiveStrip();
+
+    const offset = this.dailyArchiveOffset || 0;
+    const targetDate = this._getDailyArchiveDateObj(offset);
+    const dayOfYear = Math.floor((targetDate - new Date(targetDate.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24) + (targetDate.getFullYear() * 366);
+
+    // Orijinal ÖSYM Çıkmış Soru Havuzu (INITIAL_YDS_QUESTIONS — asla değiştirilmez)
     const authenticPool = window.questionRepo ? window.questionRepo.getAll() : [];
-    
     if (authenticPool.length === 0) {
       container.innerHTML = '<p class="text-center p-4">Soru havuzu yüklenemedi.</p>';
       return;
     }
-    
-    const qIndex = dayOfYear % authenticPool.length;
+
+    if (!this.isDailyArchiveUnlocked(offset)) {
+      container.innerHTML = `
+        <div class="p-6 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 text-white text-center space-y-4 border border-indigo-700/50">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          </div>
+          <div class="space-y-1">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/15 text-amber-200">Kaçırılan Çıkmış ÖSYM Sorusu</span>
+            <h4 class="text-lg font-black">${targetDate.toLocaleDateString("tr-TR")} Tarihli Çıkmış Soru</h4>
+            <p class="text-xs text-indigo-200 leading-relaxed">Bugünün sorusu her gün ücretsizdir. Kaçırdığın geçmiş günün orijinal ÖSYM sorusunu kısa bir video izleyerek veya Pro ile açabilirsin.</p>
+          </div>
+          <div class="space-y-2 pt-1">
+            <button type="button" onclick="ydsApp.unlockDailyArchiveDayWithAd(${offset})" class="w-full py-3 px-4 rounded-2xl text-sm font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md active:scale-95 transition">
+              Kısa Video İzle &amp; Soruyu Aç
+            </button>
+            <button type="button" onclick="ydsApp.closeDailyQuestion(); ydsApp.openAdFreeModal();" class="w-full py-2.5 px-4 rounded-2xl text-xs font-extrabold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition">
+              ExamGo Pro ile Tüm Arşivi Aç (₺49,99)
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const qIndex = Math.abs(dayOfYear) % authenticPool.length;
     const q = authenticPool[qIndex];
     const actualAnswer = q.answer || q.correctAnswer;
 
     this._dailyQuestion = q;
+    this._dailyActiveDateKey = "yds_daily_" + targetDate.toLocaleDateString("tr-TR");
     this.updateDailyQuestionStatsBadge(q);
-    
-    const answeredKey = "yds_daily_" + today.toLocaleDateString("tr-TR");
-    const isAnswered = localStorage.getItem(answeredKey);
-    
+
+    const isAnswered = localStorage.getItem(this._dailyActiveDateKey);
+
     let optionsHtml = '';
     if (q.options) {
       Object.entries(q.options).forEach(([key, value]) => {
         let extraClass = "bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-700";
-        
+
         if (isAnswered) {
           if (key === actualAnswer) {
             extraClass = "bg-emerald-100 border-emerald-500 text-emerald-800 dark:bg-emerald-900/40 dark:border-emerald-500 dark:text-emerald-300";
           } else if (key === isAnswered) {
-             extraClass = "bg-red-100 border-red-500 text-red-800 dark:bg-red-900/40 dark:border-red-500 dark:text-red-300";
+            extraClass = "bg-red-100 border-red-500 text-red-800 dark:bg-red-900/40 dark:border-red-500 dark:text-red-300";
           } else {
-             extraClass = "opacity-50 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700";
+            extraClass = "opacity-50 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700";
           }
         }
-        
-        // Wrap words in options too!
+
         const wrappedValue = this.tokenizeInteractiveText(value.toString());
-        
         optionsHtml += `
           <button onclick="ydsApp.answerDailyQuestion('${key}', event)" class="w-full text-left p-3.5 sm:p-4 rounded-xl transition-all ${extraClass} flex items-start gap-3 ${isAnswered ? 'cursor-default' : ''}">
             <span class="font-bold flex-shrink-0 w-6 text-center">${key}</span>
@@ -4384,16 +4506,17 @@ class YDSApp {
     if (isAnswered) {
       const isCorrect = isAnswered === actualAnswer;
       const explanationText = (q.explanation && q.explanation.trim() ? q.explanation : (q.solutionMethod || '')).trim();
+      const dynamicAnalysisHtml = this.generateDynamicAuthenticAnalysis(q);
       explanationHtml = `
-        <div class="mt-5 p-4 sm:p-5 rounded-2xl ${isCorrect ? 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'} animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <h4 class="font-bold ${isCorrect ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'} text-lg mb-2 flex items-center gap-2">
-             ${isCorrect ? 'Tebrikler, Doğru!' : 'Maalesef Yanlış.'}
-          </h4>
-          <p class="text-sm font-semibold text-gray-900 dark:text-gray-100 ${explanationText ? 'mb-2' : ''}">Doğru Cevap: ${actualAnswer}</p>
-          ${explanationText ? `
-          <div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed space-y-2 pt-2 border-t border-gray-200/60 dark:border-gray-700/60">
-            ${explanationText.replace(/\n/g, '<br>')}
-          </div>` : ''}
+        <div class="mt-4 p-4 sm:p-5 rounded-2xl ${isCorrect ? 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'} animate-in fade-in slide-in-from-bottom-4 duration-300 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-bold ${isCorrect ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'} text-base sm:text-lg">
+              ${isCorrect ? 'Tebrikler, Doğru!' : 'Yanlış Cevap'} • Doğru Şık: (${actualAnswer})
+            </h4>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/80 dark:bg-gray-800 text-indigo-700 dark:text-indigo-300">${this.escapeHtml(q.exam || 'ÖSYM Çıkmış')}</span>
+          </div>
+          ${explanationText ? `<div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed pt-2 border-t border-gray-200/60 dark:border-gray-700/60">${explanationText.replace(/\n/g, '<br>')}</div>` : ''}
+          ${dynamicAnalysisHtml}
         </div>
       `;
     }
@@ -4402,21 +4525,25 @@ class YDSApp {
     if (q.passage) {
       const wrappedPassage = this.tokenizeInteractiveText(q.passage);
       passageHtml = `
-        <div class="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-100 rounded-xl text-sm italic border border-amber-100 dark:border-amber-800/30 leading-relaxed">
+        <div class="mb-3 p-4 bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-100 rounded-xl text-sm italic border border-amber-100 dark:border-amber-800/30 leading-relaxed">
           ${wrappedPassage}
         </div>
       `;
     }
-    
+
     const questionText = q.questionText || q.text || '';
     const wrappedQuestion = this.tokenizeInteractiveText(questionText);
 
     container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="px-2.5 py-1 rounded-full font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200">${this.escapeHtml(q.exam || 'ÖSYM Orijinal')} ${q.questionNumber ? '• Soru #' + q.questionNumber : ''}</span>
+        <span class="px-2.5 py-1 rounded-full font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${this.escapeHtml(q.category || 'Akademik')}</span>
+      </div>
       ${passageHtml}
       <div class="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-900 dark:text-indigo-100 p-4 sm:p-5 rounded-2xl font-medium text-sm sm:text-base border border-indigo-100 dark:border-indigo-800/50 leading-relaxed shadow-sm">
         ${wrappedQuestion}
       </div>
-      <div class="space-y-2.5 mt-5">
+      <div class="space-y-2.5 mt-4">
         ${optionsHtml}
       </div>
       ${explanationHtml}
@@ -4424,22 +4551,22 @@ class YDSApp {
   }
 
   answerDailyQuestion(selectedKey, event) {
-    // 1. Eğer tıklanan eleman veya ebeveyni .interactive-word ise şıkkı işaretleme!
     if (event && event.target && event.target.closest(".interactive-word")) return;
-
     if (!this._dailyQuestion) return;
-    const today = new Date().toLocaleDateString("tr-TR");
-    // Zaten cevaplanmışsa tekrar cevaplama
-    if (localStorage.getItem("yds_daily_" + today)) return;
 
-    localStorage.setItem("yds_daily_" + today, selectedKey);
+    const answeredKey = this._dailyActiveDateKey || ("yds_daily_" + new Date().toLocaleDateString("tr-TR"));
+    if (localStorage.getItem(answeredKey)) return;
 
-    // Günlük aktivite ve seri sayacını güncelle
-    this.recordDailyActivity(1);
+    localStorage.setItem(answeredKey, selectedKey);
 
-    // Günün sorusu cevabını anında topluluk istatistiklerine atomik olarak aktar
     const actualAnswer = this._dailyQuestion.answer || this._dailyQuestion.correctAnswer;
     const isCorrect = selectedKey === actualAnswer;
+
+    this.recordDailyActivity(1);
+    this.recordQuestProgress?.("questions", 1);
+    this.recordQuestProgress?.("daily_or_melt", 1);
+    this.addXp?.(isCorrect ? 20 : 8, "daily_authentic");
+
     const testId = window.questionStatsService?.resolveTestId(this._dailyQuestion);
     if (testId) {
       window.questionStatsService?.submitTestStats(testId, [{
@@ -4456,8 +4583,7 @@ class YDSApp {
         setTimeout(() => this.triggerSoftReviewPrompt('daily_question_correct'), 1100);
       }
     }
-    
-    // Konfeti veya ses efekti eklenebilir
+
     if (this.soundEnabled && typeof window.AudioContext !== 'undefined') {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -4465,16 +4591,13 @@ class YDSApp {
         const gain = ctx.createGain();
         osc.connect(gain);
         gain.connect(ctx.destination);
-        
-        const actualAnswer = this._dailyQuestion.answer || this._dailyQuestion.correctAnswer;
-        if (selectedKey === actualAnswer) {
+        if (isCorrect) {
           osc.frequency.setValueAtTime(600, ctx.currentTime);
           osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
         } else {
           osc.frequency.setValueAtTime(300, ctx.currentTime);
           osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.2);
         }
-        
         gain.gain.setValueAtTime(0.1, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
         osc.start(ctx.currentTime);
@@ -4716,7 +4839,7 @@ class YDSApp {
     const statusBadgeEl = document.getElementById("dailyGoalStatusBadge");
     const barEl = document.getElementById("dailyGoalProgressBar");
 
-    if (dayCountEl) dayCountEl.textContent = `${currentStreak || 0} Gün`;
+    if (dayCountEl) dayCountEl.textContent = String(currentStreak || 0);
     if (bestBadgeEl) bestBadgeEl.textContent = `En İyi: ${bestStreak || 0} Gün`;
 
     const shareStreakBtn = document.getElementById("shareStreakBtn");
@@ -4788,6 +4911,9 @@ class YDSApp {
 
   recordCurrentSessionPosition(q) {
     if (!q) return;
+    if (this.isDuelMode || this.isDiagnosticMode || this.isMicroSetMode || this.isSprintMode || this.isMistakeMelterMode) {
+      return;
+    }
     const mode = this.isExamMode ? "exam" : "practice";
     const examName = this.isExamMode ? (this.currentExamName || (this.currentExamYear ? `${this.currentExamYear} YDS` : "YDS Denemesi")) : null;
     const sessionData = {
@@ -4917,7 +5043,7 @@ class YDSApp {
       {
         id: "çeviri",
         shortName: "Çeviri Soruları",
-        name: "Çeviri (İngilizce ↔ Türkçe)",
+        name: "Çeviri (İngilizce - Türkçe)",
         match: ["çeviri", "translation"],
         advice: "Önce cümlenin ana yüklemini ve öznesini eşleştirin; bu yöntemle 5 şıktan en az 3'ünü saniyeler içinde eleyebilirsiniz."
       },
@@ -5397,8 +5523,10 @@ class YDSApp {
       this.playWrongSound();
     }
 
-    // Günlük hedef ve seriye katkı sağla
+    // Günlük hedef, görevler ve seriye katkı sağla
     this.recordDailyActivity(1);
+    this.recordQuestProgress?.("vocab", 1);
+    this.addXp?.(isCorrect ? 8 : 3, "vocab_quiz");
 
     const corrEl = document.getElementById("vocabQuizCorrectCount");
     const wrongEl = document.getElementById("vocabQuizWrongCount");
@@ -5569,8 +5697,11 @@ class YDSApp {
   // ============================================================
 
   setYdsScoreTarget(target) {
-    const valid = [55, 70, 80, 90].includes(Number(target)) ? Number(target) : 70;
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { targets: [55, 70, 80, 90], defaultTarget: 70 };
+    const num = Number(target);
+    const valid = profile.targets.includes(num) ? num : profile.defaultTarget;
     this.ydsScoreTarget = valid;
+    window.examProfileManager?.setTargetForProfile?.(valid, profile.id);
     try {
       localStorage.setItem("yds_score_target", String(valid));
     } catch (e) {}
@@ -5587,7 +5718,6 @@ class YDSApp {
       return { totalSolved: 0, totalCorrect: 0, estimatedScore: 0, bandLabel: "Veri Bekleniyor" };
     }
 
-    // YDS 80 soru = 100 puan (Her doğru 1.25 puan, doğruluk yüzdesi = 100 üzerinden puan karşılığı)
     const rawScore = (totalCorrect / totalSolved) * 100;
     const estimatedScore = Math.round(rawScore * 10) / 10;
 
@@ -5612,65 +5742,72 @@ class YDSApp {
     const scaleLabelEl = document.getElementById("ydsScoreScaleLabel");
     const pctBadgeEl = document.getElementById("ydsTargetPercentBadge");
     const barEl = document.getElementById("ydsScoreProgressBar");
+    const targetWrap = document.getElementById("examTargetButtonsContainer");
 
-    const target = this.ydsScoreTarget || 70;
-    const { totalSolved, estimatedScore, bandLabel } = this.calculateEstimatedYdsScore();
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { id: 'yds', shortName: 'YDS', unitLabel: 'Puan', targets: [55, 70, 80, 90], defaultTarget: 70 };
+    const target = window.examProfileManager?.getTargetForProfile?.(profile.id) || this.ydsScoreTarget || profile.defaultTarget;
+    this.ydsScoreTarget = target;
 
-    if (scoreTextEl) scoreTextEl.textContent = `${estimatedScore.toFixed(1)} Puan`;
-    if (bandBadgeEl) bandBadgeEl.textContent = bandLabel;
-
-    const targetNames = {
-      55: "55 Puan (Akademik Baraj)",
-      70: "70 Puan (C Seviyesi)",
-      80: "80 Puan (B Seviyesi)",
-      90: "90 Puan (A Seviyesi)"
+    const { totalSolved, totalCorrect, estimatedScore } = this.calculateEstimatedYdsScore();
+    const formatted = window.examProfileManager?.formatMetricFromAccuracy?.(estimatedScore, profile.id, { total: totalSolved, correct: totalCorrect }) || {
+      value: estimatedScore,
+      display: `${estimatedScore.toFixed(1)} Puan`,
+      percentOfTarget: Math.min(100, Math.round((estimatedScore / target) * 100)),
+      bandLabel: "Veri Bekleniyor"
     };
-    const targetLabel = targetNames[target] || `${target} Puan`;
 
-    if (scaleLabelEl) {
-      scaleLabelEl.textContent = `0 Puan → Hedef: ${targetLabel}`;
-    }
+    if (scoreTextEl) scoreTextEl.textContent = totalSolved === 0 ? `0 ${profile.unitLabel}` : formatted.display;
+    if (bandBadgeEl) bandBadgeEl.textContent = totalSolved === 0 ? "Veri Bekleniyor" : formatted.bandLabel;
+    if (scaleLabelEl) scaleLabelEl.textContent = `0 → Hedef: ${target} ${profile.unitLabel} (${profile.shortName})`;
 
-    const progressPct = totalSolved === 0 ? 0 : Math.min(100, Math.round((estimatedScore / target) * 100));
+    const progressPct = totalSolved === 0 ? 0 : Math.min(100, formatted.percentOfTarget);
     if (barEl) barEl.style.width = `${progressPct}%`;
 
     if (pctBadgeEl) {
-      if (totalSolved === 0) {
-        pctBadgeEl.textContent = "Hedefe %0 Ulaşıldı";
-      } else if (estimatedScore >= target) {
-        pctBadgeEl.textContent = "Hedef Puan Aşıldı!";
-      } else {
-        pctBadgeEl.textContent = `Hedefe %${progressPct} Yaklaşıldı`;
-      }
+      if (totalSolved === 0) pctBadgeEl.textContent = "Hedefe %0";
+      else if (formatted.value >= target) pctBadgeEl.textContent = "Hedef Aşıldı!";
+      else pctBadgeEl.textContent = `Hedefe %${progressPct}`;
     }
 
     if (diffTextEl) {
       if (totalSolved === 0) {
-        diffTextEl.textContent = `Seçili hedefiniz: ${targetLabel}. Tahmini YDS puanınızı görmek için soru çözmeye başlayın.`;
-      } else if (estimatedScore >= target) {
-        const surplus = (estimatedScore - target).toFixed(1);
-        diffTextEl.textContent = `Tebrikler! Seçili hedefiniz olan ${target} puanın +${surplus} puan üzerindesiniz. Bir üst hedefi seçebilirsiniz!`;
+        diffTextEl.textContent = `${profile.name} hedefin: ${target} ${profile.unitLabel}. Canlı tahmin için soru çözmeye başla.`;
+      } else if (formatted.value >= target) {
+        diffTextEl.textContent = `Tebrikler! ${profile.shortName} hedefin olan ${target} ${profile.unitLabel} üzerindesin.`;
       } else {
-        const remainingPts = (target - estimatedScore).toFixed(1);
-        const approxNetNeeded = Math.max(1, Math.ceil((target - estimatedScore) / 1.25));
-        diffTextEl.textContent = `Hedefiniz: ${targetLabel} • Hedefe ulaşmak için ${remainingPts} puan (80 soruda yaklaşık +${approxNetNeeded} net) kaldı.`;
+        const rem = Math.max(0.5, target - formatted.value).toFixed(1);
+        diffTextEl.textContent = `${profile.shortName} hedefine (${target} ${profile.unitLabel}) ulaşmak için +${rem} ${profile.unitLabel} kaldı.`;
       }
     }
 
-    [55, 70, 80, 90].forEach(val => {
-      const btn = document.getElementById(`ydsTargetBtn${val}`);
-      if (!btn) return;
-      if (val === target) {
-        btn.className = "px-2 py-1 rounded-lg text-[11px] font-extrabold transition bg-emerald-600 text-white shadow-2xs";
-      } else {
-        btn.className = "px-2 py-1 rounded-lg text-[11px] font-extrabold transition text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600";
-      }
-    });
+    if (targetWrap) {
+      let html = `<span class="text-[10px] font-bold text-gray-500 dark:text-gray-300 px-1.5 whitespace-nowrap">Hedef:</span>`;
+      profile.targets.forEach((val) => {
+        const active = Number(val) === Number(target);
+        const cls = active
+          ? "px-2 py-1 rounded-lg text-[11px] font-extrabold transition bg-emerald-600 text-white shadow-2xs"
+          : "px-2 py-1 rounded-lg text-[11px] font-extrabold transition text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600";
+        html += `<button type="button" onclick="ydsApp.setYdsScoreTarget(${val})" class="${cls}">${val}</button>`;
+      });
+      targetWrap.innerHTML = html;
+    }
   }
 
   // ============================================================
   // --- ÖZEL MOD TEMİZLİĞİ (SPRINT & HATA ERİTME) ---
   // ============================================================
+
+  setSpecialFocusedQuestionChrome(isLocked = false) {
+    const searchContainer = document.getElementById("headerSearchContainer");
+    const filterBar = document.getElementById("filterBarContainer");
+    if (isLocked) {
+      searchContainer?.classList.add("hidden");
+      filterBar?.classList.add("hidden");
+    } else if (this.currentView === "question") {
+      searchContainer?.classList.remove("hidden");
+      filterBar?.classList.remove("hidden");
+    }
+  }
 
   cleanupSpecialQuestionModes() {
     // 1. Aktif Sprint modu varsa durdur ve yedek cevapları geri yükle
@@ -5707,7 +5844,62 @@ class YDSApp {
       this.mistakeMelterBackup = {};
       this.mistakeMelterOrigins = {};
     }
+
+    // 3. Aktif Seviye Teşhisi yedeğini geri yükle (cevaplanmamışsa eski kaydı koru)
+    if (this.diagnosticBackup && typeof this.diagnosticBackup === "object") {
+      let restoredDiag = false;
+      Object.entries(this.diagnosticBackup).forEach(([qId, backupAns]) => {
+        if (!this.diagnosticSessionAnswers?.[qId] && backupAns) {
+          this.practiceAnswers[qId] = backupAns;
+          restoredDiag = true;
+        }
+      });
+      if (restoredDiag) this.savePracticeAnswers();
+    }
+    this.isDiagnosticMode = false;
+    this.diagnosticBackup = {};
+    this.diagnosticSessionAnswers = {};
+
+    // 4. Aktif Mikro Set yedeğini geri yükle
+    if (this.microSetBackup && typeof this.microSetBackup === "object") {
+      let restoredMicro = false;
+      Object.entries(this.microSetBackup).forEach(([qId, backupAns]) => {
+        if (!this.microSetAnswers?.[qId] && backupAns) {
+          this.practiceAnswers[qId] = backupAns;
+          restoredMicro = true;
+        }
+      });
+      if (restoredMicro) this.savePracticeAnswers();
+    }
+    this.isMicroSetMode = false;
+    this.microSetBackup = {};
+    this.microSetAnswers = {};
+
+    // 5. Aktif Düello / Ortak Oda yedeğini ve aboneliğini temizle
+    this._stopDuelBannerTimer?.();
+    this._stopDuelRoomPolling?.();
+    if (this._duelRoomUnsub) {
+      try { this._duelRoomUnsub(); } catch (_) {}
+      this._duelRoomUnsub = null;
+    }
+    if (this.duelBackupAnswers && typeof this.duelBackupAnswers === "object") {
+      let restoredDuel = false;
+      Object.entries(this.duelBackupAnswers).forEach(([qId, backupAns]) => {
+        if (!this.duelAnswers?.[qId] && backupAns) {
+          this.practiceAnswers[qId] = backupAns;
+          restoredDuel = true;
+        }
+      });
+      if (restoredDuel) this.savePracticeAnswers();
+    }
+    this.isDuelMode = false;
+    this.duelBackupAnswers = {};
+    this.duelMeta = null;
+    this.duelAnswers = {};
+
     document.getElementById("mistakeMelterBanner")?.classList.add("hidden");
+    document.getElementById("duelModeBanner")?.classList.add("hidden");
+    document.getElementById("specialSetBanner")?.classList.add("hidden");
   }
 
   // ============================================================
@@ -5792,6 +5984,7 @@ class YDSApp {
     this.practiceSessionActive = true;
 
     this.showQuestionView("practice");
+    this.setSpecialFocusedQuestionChrome(true);
 
     document.getElementById("sprintModeBanner")?.classList.remove("hidden");
     document.getElementById("mistakeMelterBanner")?.classList.add("hidden");
@@ -6070,6 +6263,7 @@ class YDSApp {
     this.practiceSessionActive = true;
 
     this.showQuestionView("practice");
+    this.setSpecialFocusedQuestionChrome(true);
 
     document.getElementById("mistakeMelterBanner")?.classList.remove("hidden");
     document.getElementById("sprintModeBanner")?.classList.add("hidden");
@@ -6935,14 +7129,14 @@ class YDSApp {
       if (homeTitle) homeTitle.textContent = `Odak Modu Aktif (${remText})`;
       if (homeDesc) homeDesc.textContent = "Geçiş ve açılış reklamları şu an devre dışı.";
       if (homeBtn) {
-        homeBtn.textContent = "Aktif ✓";
+        homeBtn.textContent = "Aktif";
         homeBtn.disabled = true;
         homeBtn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-xs flex-shrink-0 whitespace-nowrap";
       }
       if (modalTitle) modalTitle.textContent = `Odak Modu Aktif (${remText})`;
       if (modalDesc) modalDesc.textContent = "Denemeni kesintisiz tamamlayabilirsin.";
       if (modalBtn) {
-        modalBtn.textContent = "Aktif ✓";
+        modalBtn.textContent = "Aktif";
         modalBtn.disabled = true;
         modalBtn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-xs flex-shrink-0";
       }
@@ -7079,7 +7273,7 @@ class YDSApp {
         { label: "YANLIŞ", value: d.wrongCount },
         { label: "NET SÜRE", value: d.netTimeStr }
       ],
-      shareText: `ExamGo'da ${d.examTitle} sınavından ${Number(d.ydsScore).toFixed(2)} YDS puanı aldım! (${d.correctCount} Doğru / ${d.wrongCount} Yanlış)\n\nSen de ücretsiz dene 👉 https://eneskonur.github.io/indir?src=scorecard`
+      shareText: `ExamGo'da ${d.examTitle} sınavından ${Number(d.ydsScore).toFixed(2)} YDS puanı aldım! (${d.correctCount} Doğru / ${d.wrongCount} Yanlış)\n\nSen de ücretsiz dene: https://eneskonur.github.io/indir?src=scorecard`
     });
   }
 
@@ -7100,7 +7294,7 @@ class YDSApp {
         { label: "YANLIŞ", value: d.wrong },
         { label: "SÜRE", value: d.timeStr }
       ],
-      shareText: `ExamGo 5 Dakikalık YDS Sprint'te %${d.scorePct} başarı yakaladım! (${d.timeStr})\n\nSen de hızını test et 👉 https://eneskonur.github.io/indir?src=sprint`
+      shareText: `ExamGo 5 Dakikalık YDS Sprint'te %${d.scorePct} başarı yakaladım! (${d.timeStr})\n\nSen de hızını test et: https://eneskonur.github.io/indir?src=sprint`
     });
   }
 
@@ -7118,7 +7312,7 @@ class YDSApp {
         { label: "ÇÖZÜLEN", value: `${totalSolved}` },
         { label: "HEDEF", value: `${this.ydsScoreTarget || 70}+` }
       ],
-      shareText: `ExamGo'da ${streak} günlük kesintisiz YDS çalışma serisine ulaştım! Toplam ${totalSolved} soru çözdüm.\n\nSen de seriye başla 👉 https://eneskonur.github.io/indir?src=streak`
+      shareText: `ExamGo'da ${streak} günlük kesintisiz YDS çalışma serisine ulaştım! Toplam ${totalSolved} soru çözdüm.\n\nSen de seriye başla: https://eneskonur.github.io/indir?src=streak`
     });
   }
 
@@ -7136,32 +7330,58 @@ class YDSApp {
     };
   }
 
+  getExamCountdownKeyForProfile(profileId) {
+    const map = {
+      yds: "yds1_2027",
+      yokdil_fen: "yokdil1_2027",
+      yokdil_saglik: "yokdil1_2027",
+      yokdil_sosyal: "yokdil1_2027",
+      ydt: "ydt_2027",
+      proficiency: "profile_proficiency",
+      tipdil: "profile_tipdil",
+      ielts_toefl: "profile_ielts_toefl",
+      general: "profile_general"
+    };
+    return map[profileId] || "yds1_2027";
+  }
+
   initExamCountdown() {
     const saved = localStorage.getItem("examgo_target_exam_2027");
     const catalog = this.get2027ExamCatalog();
-    if (saved && catalog[saved]) {
+    if (saved && (catalog[saved] || saved.startsWith("profile_"))) {
       this.targetExamKey = saved;
     } else {
-      const now = Date.now();
-      const nextKey = Object.keys(catalog).find(k => new Date(catalog[k].date + "T10:15:00+03:00").getTime() > now);
-      this.targetExamKey = (nextKey === "eyds1_2027" ? "yokdil1_2027" : nextKey) || "yds1_2027";
+      const profileId = window.examProfileManager?.getSelectedProfileId?.() || "yds";
+      this.targetExamKey = this.getExamCountdownKeyForProfile(profileId);
     }
     this.updateExamCountdownUI();
   }
 
-  setTargetExam(key) {
+  setTargetExam(key, fromProfileSync = false) {
     const catalog = this.get2027ExamCatalog();
-    if (!catalog[key]) return;
+    if (!catalog[key] && !String(key).startsWith("profile_")) return;
     this.targetExamKey = key;
     try { localStorage.setItem("examgo_target_exam_2027", key); } catch {}
-    window.examgoAnalytics?.logEvent('target_exam_changed', { exam: key });
+    if (!fromProfileSync) {
+      window.examgoAnalytics?.logEvent('target_exam_changed', { exam: key });
+    }
     this.updateExamCountdownUI();
   }
 
   updateExamCountdownUI() {
     const catalog = this.get2027ExamCatalog();
-    const key = this.targetExamKey && catalog[this.targetExamKey] ? this.targetExamKey : "yokdil1_2027";
-    const info = catalog[key];
+    const profile = window.examProfileManager?.getSelectedProfile?.();
+    let key = this.targetExamKey;
+    let info = catalog[key];
+
+    if (!info && String(key || "").startsWith("profile_") && profile?.upcomingExam) {
+      info = profile.upcomingExam;
+    }
+    if (!info) {
+      key = this.getExamCountdownKeyForProfile(profile?.id || "yds");
+      info = catalog[key] || profile?.upcomingExam || catalog.yokdil1_2027;
+    }
+
     const targetMs = new Date(info.date + "T10:15:00+03:00").getTime();
     const diffDays = Math.max(0, Math.ceil((targetMs - Date.now()) / (24 * 60 * 60 * 1000)));
 
@@ -7238,8 +7458,24 @@ class YDSApp {
   }
 
   handleHardwareBackButton() {
+    // 0. Native dialoglar açıksa kapat
+    const onbDialog = document.getElementById("onboardingDialog");
+    if (onbDialog && onbDialog.open) {
+      this.skipOnboarding();
+      return;
+    }
+    const revDialog = document.getElementById("softReviewDialog");
+    if (revDialog && revDialog.open) {
+      this.closeSoftReviewDialog();
+      return;
+    }
+
     // 1. Açık bir modal veya çekmece varsa kapat (en üstteki panel)
     const modals = [
+      { id: "matchRushModal", closeFn: () => this.closeMatchRush() },
+      { id: "duelModal", closeFn: () => this.closeDuelModal() },
+      { id: "specialResultModal", closeFn: () => this.closeSpecialResultModal() },
+      { id: "examSwitcherModal", closeFn: () => this.closeExamSwitcherModal() },
       { id: "sprintResultModal", closeFn: () => this.closeSprintResultModal() },
       { id: "grammarCampModal", closeFn: () => this.closeGrammarCampModal() },
       { id: "vocabQuizModal", closeFn: () => this.closeVocabQuizModal() },
@@ -7255,19 +7491,22 @@ class YDSApp {
       { id: "pdfImportModal", closeFn: () => document.getElementById("pdfImportModal")?.classList.add("hidden") },
       { id: "settingsModal", closeFn: () => document.getElementById("settingsModal")?.classList.add("hidden") },
       { id: "examScorecardModal", closeFn: () => this.closeExamScorecard() },
-      { id: "namePromptModal", closeFn: () => this.skipNameModal() } // İsim modalı geri tuşuyla da geçilebilir
+      { id: "namePromptModal", closeFn: () => this.skipNameModal() }
     ];
 
     for (const modal of modals) {
       const el = document.getElementById(modal.id);
       if (el && !el.classList.contains("hidden")) {
-        if (modal.id === "namePromptModal") return; // Geri tuşu ile geçilemez
         modal.closeFn();
-        return; // Sadece en üsttekini kapat ve çık
+        return;
       }
     }
 
-    // 2. Eğer Question veya Report view'daysak Home'a dön
+    // 2. Soru veya kelime ekranındaysak aktif sekmeye dön
+    if (this.currentView === "vocab" && window.vocabTrainer) {
+      window.vocabTrainer.exit();
+      return;
+    }
     if (this.currentView === "question") {
       if (this.isExamMode) {
         this.exitExamMode();
@@ -7276,20 +7515,2143 @@ class YDSApp {
       }
       return;
     }
-    if (this.currentView === "report") {
-      this.goBack();
+
+    // 3. Bugün dışındaki bir alt sekmedeysek Bugün sekmesine dön
+    if (this.currentMainTab && this.currentMainTab !== "today") {
+      this.switchMainTab("today");
       return;
     }
 
-    // 3. Eğer Home view'daysak, çıkış uyarısı göster
-    if (this.currentView === "home") {
-      const exitModal = document.getElementById("exitConfirmModal");
-      if (exitModal && exitModal.classList.contains("hidden")) {
-        exitModal.classList.remove("hidden");
-      } else if (exitModal) {
-        exitModal.classList.add("hidden"); // Zaten açıksa ve tekrar basıldıysa kapat
+    // 4. Bugün sekmesindeysek çıkış uyarısı göster
+    const exitModal = document.getElementById("exitConfirmModal");
+    if (exitModal && exitModal.classList.contains("hidden")) {
+      exitModal.classList.remove("hidden");
+    } else if (exitModal) {
+      exitModal.classList.add("hidden");
+    }
+  }
+
+  // =====================================================================
+  // --- V2.0 YENİ MODÜLLER: 5 SEKME, 7 SINAV PROFİLİ, GÖREVLER, XP, SRS, MATCH RUSH, DÜELLO, LİG ---
+  // =====================================================================
+
+  initV2Experience() {
+    this.applySelectedExamProfileUI();
+    this.loadXpData();
+    this.updateXpUI();
+    this.renderDailyQuestsUI();
+    this.updateScoreConverterUI();
+    this.updateDiagnosticStatusPillUI?.();
+    window.vocabTrainer?.updateSRSStatsUI?.();
+
+    const rushBestEl = document.getElementById("matchRushBestBadge");
+    if (rushBestEl) {
+      const best = parseInt(localStorage.getItem("examgo_match_rush_best") || "0", 10) || 0;
+      rushBestEl.textContent = `Rekor: ${best} Puan`;
+    }
+
+    // Reklam tam ekrandayken aktif süre sayaçlarını otomatik duraklat
+    window.addEventListener("adFullscreenStart", () => {
+      if (this.isExamMode && !this.isExamTimerPaused) {
+        this._pausedByAdExam = true;
+        this.pauseExamSmartTimer();
+      }
+      if (this.isSprintMode && this.sprintTimerInterval) {
+        this._pausedByAdSprint = true;
+        this.stopSprintTimer();
+      }
+      if (this.isMatchRushActive && this.matchRushTimer) {
+        this._pausedByAdRush = true;
+        clearInterval(this.matchRushTimer);
+        this.matchRushTimer = null;
+      }
+    });
+
+    window.addEventListener("adFullscreenEnd", () => {
+      if (this._pausedByAdExam && this.isExamMode) {
+        this._pausedByAdExam = false;
+        this.resumeExamSmartTimer();
+      }
+      if (this._pausedByAdSprint && this.isSprintMode) {
+        this._pausedByAdSprint = false;
+        this.startSprintTimer();
+      }
+      if (this._pausedByAdRush && this.isMatchRushActive) {
+        this._pausedByAdRush = false;
+        this._startMatchRushTimerInterval();
+      }
+    });
+
+    // URL'den gelen oda/düello kodu (?room=... veya ?challenge=EG-...) varsa doğrudan aç
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const codeParam = params.get("room") || params.get("challenge");
+      if (codeParam && String(codeParam).trim().length >= 4) {
+        setTimeout(() => this.joinDuelByCode(codeParam), 550);
+      }
+    } catch (_) {}
+  }
+
+  switchMainTab(tab = "today", skipNavClose = false) {
+    const valid = ["today", "study", "vocab", "search", "profile"];
+    const targetTab = valid.includes(tab) ? tab : "today";
+    this.currentMainTab = targetTab;
+
+    const viewMap = {
+      today: "homeView",
+      study: "studyHubView",
+      vocab: "vocabHubView",
+      search: "searchHubView",
+      profile: "reportView"
+    };
+
+    ["homeView", "studyHubView", "vocabHubView", "searchHubView", "reportView", "questionView", "vocabTrainingView"].forEach((id) => {
+      document.getElementById(id)?.classList.add("hidden");
+    });
+    document.getElementById(viewMap[targetTab])?.classList.remove("hidden");
+
+    // Alt sekme çubuğunu göster ve aktif sekmeyi aria-current="page" ile işaretle
+    document.getElementById("bottomTabBar")?.classList.remove("hidden");
+    valid.forEach((t) => {
+      const btn = document.getElementById(`tabBtn_${t}`);
+      if (!btn) return;
+      if (t === targetTab) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
+
+    // Üst başlık sadeleştirme
+    document.getElementById("headerSearchContainer")?.classList.add("hidden");
+    document.getElementById("filterBarContainer")?.classList.add("hidden");
+    document.getElementById("searchScopeFilterWrapper")?.classList.add("hidden");
+    document.getElementById("headerBackHomeBtn")?.classList.add("hidden");
+    document.getElementById("headerBackHomeBtn")?.classList.remove("inline-flex");
+    document.getElementById("headerBrandTitle")?.classList.remove("hidden");
+    document.getElementById("navReportBtn")?.classList.add("hidden");
+
+    this.currentView = targetTab === "profile" ? "report" : "home";
+    this.expandHeaderBars?.();
+
+    if (targetTab === "today") {
+      this.updateHomeStats();
+      this.renderDailyQuestsUI();
+    } else if (targetTab === "study") {
+      this.updateSprintHomeBadgeUI?.();
+      this.updateMistakeMelterHomeUI?.();
+      this.updateWeakTopicCoachUI?.();
+    } else if (targetTab === "vocab") {
+      window.vocabTrainer?.updateSRSStatsUI?.();
+      const poolEl = document.getElementById("vocabHubPoolCount");
+      if (poolEl) poolEl.textContent = String((this.learningPool || []).length);
+    } else if (targetTab === "search") {
+      if (!skipNavClose) {
+        setTimeout(() => document.getElementById("contextSearchHubInput")?.focus(), 120);
+      }
+    } else if (targetTab === "profile") {
+      this.renderReportView();
+      this.updateXpUI();
+      this.updateScoreConverterUI();
+      this.loadAndRenderWeeklyLeague(false);
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // --- Ana Sayfa Hızlı Arama ve Ara Sekmesi (Sözlük + Gerçek Soru Bağlamı) ---
+  runQuickContextSearch() {
+    const val = (document.getElementById("homeQuickSearchInput")?.value || "").trim();
+    this.switchMainTab("search");
+    const hubInput = document.getElementById("contextSearchHubInput");
+    if (hubInput) hubInput.value = val;
+    document.getElementById("clearContextSearchBtn")?.classList.toggle("hidden", !val);
+    if (val) this.handleContextSearchInput(val);
+  }
+
+  quickSearchWord(word) {
+    this.switchMainTab("search");
+    const hubInput = document.getElementById("contextSearchHubInput");
+    if (hubInput) hubInput.value = word;
+    document.getElementById("clearContextSearchBtn")?.classList.toggle("hidden", !word);
+    this.handleContextSearchInput(word);
+  }
+
+  onContextSearchTyping(val) {
+    const clearBtn = document.getElementById("clearContextSearchBtn");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !String(val || "").trim());
+    if (this._contextSearchTimer) clearTimeout(this._contextSearchTimer);
+    this._contextSearchTimer = setTimeout(() => {
+      this.handleContextSearchInput(val);
+    }, 180);
+  }
+
+  clearContextSearch() {
+    const hubInput = document.getElementById("contextSearchHubInput");
+    if (hubInput) {
+      hubInput.value = "";
+      hubInput.focus();
+    }
+    document.getElementById("clearContextSearchBtn")?.classList.add("hidden");
+    this.handleContextSearchInput("");
+  }
+
+  async handleContextSearchInput(rawQuery) {
+    const container = document.getElementById("contextSearchResultsContainer");
+    if (!container) return;
+    const seq = (this._contextSearchSeq = (this._contextSearchSeq || 0) + 1);
+    const query = String(rawQuery || "").trim();
+    document.getElementById("clearContextSearchBtn")?.classList.toggle("hidden", !query);
+
+    if (query.length < 2) {
+      container.innerHTML = `<div class="p-6 rounded-3xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-center text-xs sm:text-sm text-indigo-800 dark:text-indigo-200 font-medium">En az 2 harf yazarak sözlük anlamını ve o kelimenin geçtiği gerçek soruları görün.</div>`;
+      return;
+    }
+
+    const lower = query.toLowerCase();
+    const dictResult = await window.ydsDictionary?.lookup(query);
+    if (seq !== this._contextSearchSeq) return; // Eski async yanıt yeni aramayı ezmesin
+
+    const allUserFacing = window.questionRepo ? window.questionRepo.getAllUserFacingQuestions() : [];
+    const authenticCount = this.getExamOccurrenceCount ? this.getExamOccurrenceCount(query) : 0;
+
+    const escaped = lower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`\\b${escaped}`, "i");
+
+    const matches = allUserFacing.filter((q) => {
+      const optStr = q.options ? Object.values(q.options).join(" ") : "";
+      const text = `${q.passage || ""} ${q.questionText || ""} ${optStr}`;
+      return regex.test(text);
+    });
+
+    const isSaved = (this.learningPool || []).some((i) => i.word.toLowerCase() === lower);
+    const meaningText = dictResult?.tr || "Yerel sözlükte bulunamadı (internet varsa otomatik aranır)";
+
+    let html = `
+      <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-indigo-200 dark:border-indigo-800 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-xl font-black text-gray-900 dark:text-white capitalize">${this.escapeHtml(dictResult?.word || query)}</h3>
+              ${dictResult?.type ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300">${this.escapeHtml(dictResult.type)}</span>` : ""}
+            </div>
+            <p class="text-sm font-bold text-indigo-700 dark:text-indigo-300 mt-1">${this.escapeHtml(meaningText)}</p>
+            ${dictResult?.sample ? `<p class="text-xs italic text-gray-500 dark:text-gray-400 mt-1">"${this.escapeHtml(dictResult.sample)}"</p>` : ""}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="ctxSpeakBtn" class="p-2 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition" title="Sesli Dinle">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+            </button>
+            <button type="button" id="ctxPoolToggleBtn" class="px-3 py-2 rounded-xl text-xs font-extrabold ${isSaved ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-indigo-600 text-white'}">
+              ${isSaved ? 'Havuzda' : '+ Havuza Ekle'}
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-700 text-xs">
+          <span class="font-bold text-gray-600 dark:text-gray-300">Özgün Havuzda <strong>${matches.length}</strong> soru • Çıkmış Arşivde <strong>${authenticCount}</strong> kez geçti</span>
+          ${matches.length > 0 ? `<button type="button" id="ctxSolveAllBtn" class="px-3.5 py-1.5 rounded-xl font-black bg-amber-500 text-white shadow-xs active:scale-95">Tümünü Çöz (${matches.length}) →</button>` : ""}
+        </div>
+      </div>
+    `;
+
+    if (matches.length === 0) {
+      html += `<div class="p-5 rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-center text-xs text-gray-500">Özgün deneme/alıştırma sorularında bu kelimeyle eşleşen soru bulunamadı. Farklı bir kök (örn. <em>mitigate</em> yerine <em>mitigat</em>) deneyebilirsiniz.</div>`;
+    } else {
+      html += `<div class="space-y-3 deferred-card-list">`;
+      matches.slice(0, 12).forEach((q) => {
+        const snippetRaw = (q.questionText || q.passage || "").replace(/\s+/g, " ").slice(0, 170);
+        const highlighted = this.escapeHtml(snippetRaw).replace(new RegExp(`(${escaped}[a-z]*)`, "ig"), '<mark class="search-highlight">$1</mark>');
+        html += `
+          <div class="p-4 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-extrabold text-indigo-600 dark:text-indigo-400">${this.escapeHtml(q.exam || 'Alıştırma')} • ${this.escapeHtml(q.category || '')}</span>
+              <button type="button" data-ctx-qid="${this.escapeHtml(q.id)}" class="ctx-solve-single-btn px-3 py-1 rounded-xl font-extrabold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">Soruyu Çöz →</button>
+            </div>
+            <p class="text-xs sm:text-sm text-gray-700 dark:text-gray-200 leading-relaxed">${highlighted}...</p>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    }
+
+    container.innerHTML = html;
+
+    document.getElementById("ctxSpeakBtn")?.addEventListener("click", () => this.speakWord(query));
+    document.getElementById("ctxPoolToggleBtn")?.addEventListener("click", () => {
+      const nowSaved = this.toggleLearningPool(dictResult?.word || query, meaningText, dictResult?.sample || "");
+      const btn = document.getElementById("ctxPoolToggleBtn");
+      if (btn) {
+        btn.textContent = nowSaved ? "Havuzda" : "+ Havuza Ekle";
+        btn.className = `px-3 py-2 rounded-xl text-xs font-extrabold ${nowSaved ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-indigo-600 text-white'}`;
+      }
+      this.updateLearningPoolBadge();
+    });
+    document.getElementById("ctxSolveAllBtn")?.addEventListener("click", () => {
+      this.openContextSearchQuestion(matches[0]?.id, query);
+    });
+    container.querySelectorAll(".ctx-solve-single-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const qid = btn.getAttribute("data-ctx-qid");
+        this.openContextSearchQuestion(qid, query);
+      });
+    });
+  }
+
+  openContextSearchQuestion(questionId, query = "") {
+    const cleanQ = String(query || "").trim();
+    this.startPracticeMode();
+
+    const kwInput = document.getElementById("keywordInput");
+    const clearBtn = document.getElementById("clearKeywordBtn");
+    const scSelect = document.getElementById("searchScopeFilter");
+
+    if (kwInput) {
+      kwInput.value = cleanQ;
+      if (clearBtn) clearBtn.classList.toggle("hidden", !cleanQ);
+    }
+    if (scSelect) {
+      scSelect.value = "all";
+    }
+
+    this.applyFilters();
+    if (questionId) {
+      const idx = this.filteredQuestions.findIndex((q) => String(q.id) === String(questionId));
+      if (idx >= 0) {
+        this.currentIndex = idx;
+      } else {
+        const directQ = this.findQuestionById(questionId);
+        if (directQ) {
+          this.filteredQuestions = [directQ, ...this.filteredQuestions];
+          this.currentIndex = 0;
+        }
       }
     }
+
+    const badge = document.getElementById("questionViewModeBadge");
+    if (badge && cleanQ) {
+      badge.textContent = `"${cleanQ}" Bağlam Soruları (${this.filteredQuestions.length} Soru)`;
+      badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300";
+    }
+    this.renderQuestion();
+    this.renderQuestionGrid();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // --- 7/9 İngilizce Sınav Profili & Dinamik UI ---
+  applySelectedExamProfileUI() {
+    const profile = window.examProfileManager?.getSelectedProfile?.();
+    if (!profile) return;
+
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setTxt("headerExamProfileLabel", profile.shortName);
+    setTxt("headerExamSubtitle", `${profile.shortName} • Dil Sınavları Platformu`);
+    setTxt("homeExamProfileBadge", profile.badge);
+    setTxt("profileExamBadge", profile.name);
+    setTxt("studyHubSubtitle", `${profile.name} formatına göre önceliklendirilmiş setler ve denemeler`);
+    setTxt("homeHeroSubtitle", `${profile.name} için her gün 1 gerçek çıkmış ÖSYM sorusu + 3 kısa görevle hedefe ilerle.`);
+
+    this.updateYdsScoreTargetUI();
+  }
+
+  openExamSwitcherModal() {
+    const modal = document.getElementById("examSwitcherModal");
+    const listEl = document.getElementById("examSwitcherList");
+    if (!modal || !listEl) return;
+
+    const profiles = window.examProfileManager?.getAllProfiles?.() || [];
+    const selectedId = window.examProfileManager?.getSelectedProfileId?.() || "yds";
+
+    listEl.innerHTML = profiles.map((p) => {
+      const isActive = p.id === selectedId;
+      const cls = isActive
+        ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/70 ring-2 ring-indigo-500/30"
+        : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-indigo-300";
+      return `
+        <button type="button" onclick="ydsApp.selectExamProfile('${p.id}')" class="p-3.5 rounded-2xl border text-left transition active:scale-95 ${cls}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-black text-gray-900 dark:text-white">${this.escapeHtml(p.name)}</span>
+            ${isActive ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-600 text-white">Aktif</span>' : ''}
+          </div>
+          <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">${this.escapeHtml(p.description)}</p>
+        </button>
+      `;
+    }).join("");
+
+    this.lockScroll();
+    modal.classList.remove("hidden");
+  }
+
+  closeExamSwitcherModal() {
+    this.unlockScroll();
+    document.getElementById("examSwitcherModal")?.classList.add("hidden");
+  }
+
+  selectExamProfile(profileId) {
+    const profile = window.examProfileManager?.setSelectedProfile?.(profileId);
+    if (!profile) return;
+    window.examgoAnalytics?.logEvent("exam_profile_selected", { exam_id: profile.id });
+    this.setTargetExam(this.getExamCountdownKeyForProfile(profile.id), true);
+    this.applySelectedExamProfileUI();
+    this.updateDiagnosticStatusPillUI?.();
+    window.vocabTrainer?.prepareQueue?.("recommended");
+    window.examgoGrowth?.refreshRemindersIfEnabled?.();
+    this.closeExamSwitcherModal();
+    window.ydsAdService?.showWebMockToast(`${profile.name} profili aktif edildi!`);
+  }
+
+  openQuickProfileEdit() {
+    this.openOnboardingDialog(true);
+  }
+
+  // --- 30 Saniyelik Akıllı Onboarding ---
+  openOnboardingDialog(isEditMode = false) {
+    const dialog = document.getElementById("onboardingDialog");
+    if (!dialog) {
+      this.openNameModal();
+      return;
+    }
+    this._onboardingSelectedExam = window.examProfileManager?.getSelectedProfileId?.() || "yds";
+    this._onboardingSelectedGoal = this.streakData?.dailyTarget || 15;
+    this._renderOnboardingGrid();
+    this.selectOnboardingGoal(this._onboardingSelectedGoal);
+
+    const nameInput = document.getElementById("onboardingNameInput");
+    if (nameInput) {
+      nameInput.value = (this.userName && this.userName !== "Aday") ? this.userName : "";
+    }
+    const titleEl = document.getElementById("onboardingTitle");
+    if (titleEl) {
+      titleEl.textContent = isEditMode ? "Profil ve Hedef Sınavını Düzenle" : "Hangi İngilizce Sınavına Hazırlanıyorsun?";
+    }
+    const saveBtn = document.getElementById("onboardingSaveBtn");
+    if (saveBtn) {
+      saveBtn.textContent = isEditMode ? "Değişiklikleri Kaydet" : "Bugün Ekranına Başla →";
+    }
+
+    if (typeof dialog.showModal === "function" && !dialog.open) {
+      try { dialog.showModal(); } catch (_) {}
+    }
+  }
+
+  _renderOnboardingGrid() {
+    const grid = document.getElementById("onboardingExamGrid");
+    if (!grid) return;
+    const profiles = window.examProfileManager?.getAllProfiles?.() || [];
+    grid.innerHTML = profiles.map((p) => {
+      const sel = p.id === this._onboardingSelectedExam;
+      const cls = sel
+        ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+        : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/60 text-gray-800 dark:text-gray-100";
+      return `<button type="button" onclick="ydsApp.selectOnboardingExam('${p.id}')" class="p-2.5 rounded-2xl border text-left transition active:scale-95 ${cls}"><span class="text-xs font-black block leading-tight">${this.escapeHtml(p.shortName)}</span><span class="text-[10px] opacity-80 block mt-0.5 truncate">${this.escapeHtml(p.badge)}</span></button>`;
+    }).join("");
+  }
+
+  selectOnboardingExam(id) {
+    this._onboardingSelectedExam = id;
+    this._renderOnboardingGrid();
+  }
+
+  selectOnboardingGoal(val) {
+    this._onboardingSelectedGoal = val;
+    [10, 15, 25].forEach((g) => {
+      const btn = document.getElementById(`onbGoal_${g}`);
+      if (!btn) return;
+      btn.className = g === val
+        ? "py-2 rounded-xl text-xs font-extrabold border border-indigo-600 bg-indigo-600 text-white"
+        : "py-2 rounded-xl text-xs font-extrabold border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200";
+    });
+  }
+
+  completeOnboarding(startDiagnostic = false) {
+    const nameVal = (document.getElementById("onboardingNameInput")?.value || "").trim();
+    this.userName = nameVal || this.userName || "Aday";
+    localStorage.setItem("yds_user_name", this.userName);
+    localStorage.setItem("yds_name_prompt_dismissed", "true");
+    localStorage.setItem("examgo_v2_onboarding_done", "true");
+
+    const chosenExam = this._onboardingSelectedExam || "yds";
+    window.examProfileManager?.setSelectedProfile?.(chosenExam);
+    this.setTargetExam(this.getExamCountdownKeyForProfile(chosenExam), true);
+    this.setDailyTarget(this._onboardingSelectedGoal || 15);
+    this.applySelectedExamProfileUI();
+    this.updateDiagnosticStatusPillUI?.();
+    window.vocabTrainer?.prepareQueue?.("recommended");
+    this.updateHomeStats();
+
+    window.examgoAnalytics?.logEvent("onboarding_completed", {
+      exam_id: this._onboardingSelectedExam,
+      daily_goal: this._onboardingSelectedGoal,
+      diagnostic: !!startDiagnostic
+    });
+
+    const dialog = document.getElementById("onboardingDialog");
+    if (dialog?.open) dialog.close();
+
+    if (startDiagnostic) {
+      this.startPlacementDiagnostic();
+    }
+  }
+
+  skipOnboarding() {
+    localStorage.setItem("examgo_v2_onboarding_done", "true");
+    localStorage.setItem("yds_name_prompt_dismissed", "true");
+    if (!this.userName) this.userName = "Aday";
+    this.updateHomeStats();
+    const dialog = document.getElementById("onboardingDialog");
+    if (dialog?.open) dialog.close();
+  }
+
+  // --- Bugünün 3 Görevi & XP/Rütbe Sistemi ---
+  _getTodayDateStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  loadDailyQuests() {
+    const today = this._getTodayDateStr();
+    const defaults = {
+      date: today,
+      vocab: 0,
+      questions: 0,
+      daily_or_melt: 0,
+      claimed_vocab: false,
+      claimed_questions: false,
+      claimed_daily_or_melt: false,
+      bonusClaimed: false
+    };
+    try {
+      const raw = JSON.parse(localStorage.getItem("examgo_daily_quests") || "null");
+      if (raw && raw.date === today) return { ...defaults, ...raw };
+    } catch {}
+    return defaults;
+  }
+
+  saveDailyQuests(qData) {
+    try {
+      localStorage.setItem("examgo_daily_quests", JSON.stringify(qData));
+    } catch {}
+  }
+
+  recordQuestProgress(questKey, delta = 1) {
+    const q = this.loadDailyQuests();
+    const targets = { vocab: 5, questions: 5, daily_or_melt: 1 };
+    const rewards = { vocab: 30, questions: 40, daily_or_melt: 30 };
+    const target = targets[questKey] || 5;
+    const prevVal = q[questKey] || 0;
+    q[questKey] = Math.min(target, prevVal + delta);
+
+    let earnedNow = 0;
+    const claimedKey = `claimed_${questKey}`;
+    if (q[questKey] >= target && !q[claimedKey]) {
+      q[claimedKey] = true;
+      earnedNow = rewards[questKey] || 30;
+    }
+
+    const allDone = q.vocab >= targets.vocab && q.questions >= targets.questions && q.daily_or_melt >= targets.daily_or_melt;
+    if (allDone && !q.bonusClaimed) {
+      q.bonusClaimed = true;
+      this.saveDailyQuests(q);
+      if (earnedNow > 0) this.addXp(earnedNow, `quest_${questKey}`);
+      this.addXp(50, "daily_quests_bonus");
+      window.examgoAnalytics?.logEvent("daily_quest_completed");
+      window.ydsAdService?.showWebMockToast(`Bugünün 3 Görevi Tamamlandı! +${earnedNow + 50} Bonus XP`);
+    } else {
+      this.saveDailyQuests(q);
+      if (earnedNow > 0) {
+        this.addXp(earnedNow, `quest_${questKey}`);
+        window.ydsAdService?.showWebMockToast(`Görev Tamamlandı! +${earnedNow} XP`);
+      }
+    }
+    this.renderDailyQuestsUI();
+  }
+
+  renderDailyQuestsUI() {
+    const listEl = document.getElementById("dailyQuestsList");
+    const pillEl = document.getElementById("dailyQuestsSummaryPill");
+    if (!listEl) return;
+
+    const q = this.loadDailyQuests();
+    const defs = [
+      { key: "vocab", label: "5 Akademik Kelime Çalış (SRS / Kart / Oyun)", target: 5, xp: 30, action: "ydsApp.switchMainTab('vocab')" },
+      { key: "questions", label: "5 Sınav Sorusu Çöz (Mikro Set / Deneme)", target: 5, xp: 40, action: "ydsApp.startMicroSet('all')" },
+      { key: "daily_or_melt", label: "Günün Çıkmış Sorusunu Çöz veya 1 Hata Erit", target: 1, xp: 30, action: "ydsApp.openDailyQuestion(0)" }
+    ];
+
+    let doneCount = 0;
+    listEl.innerHTML = defs.map((item) => {
+      const cur = Math.min(item.target, q[item.key] || 0);
+      const isDone = cur >= item.target;
+      if (isDone) doneCount++;
+      const pct = Math.round((cur / item.target) * 100);
+      return `
+        <button type="button" onclick="${item.action}" class="w-full p-2.5 rounded-2xl border ${isDone ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-slate-50 dark:bg-gray-700/40 border-gray-200/80 dark:border-gray-600/60 hover:border-indigo-300'} text-left transition">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold flex items-center gap-1.5 ${isDone ? 'text-emerald-700 dark:text-emerald-300 line-through' : 'text-gray-800 dark:text-gray-100'}">
+              <span class="w-2 h-2 rounded-full flex-shrink-0 ${isDone ? 'bg-emerald-500' : 'bg-gray-400'}"></span>
+              <span>${item.label}</span>
+            </span>
+            <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-600 text-white' : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'} shrink-0">+${item.xp} XP (${cur}/${item.target})</span>
+          </div>
+          <div class="w-full h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden mt-1.5">
+            <div class="h-full ${isDone ? 'bg-emerald-500' : 'bg-indigo-500'} transition-all" style="width:${pct}%"></div>
+          </div>
+        </button>
+      `;
+    }).join("");
+
+    if (pillEl) pillEl.textContent = `${doneCount} / 3 Tamamlandı`;
+  }
+
+  loadXpData() {
+    const weekKey = window.questionStatsService?.getCurrentWeekKey?.() || "week";
+    const defaults = { totalXp: 0, weeklyXp: 0, weekKey };
+    try {
+      const raw = JSON.parse(localStorage.getItem("examgo_xp_data") || "null");
+      if (raw) {
+        if (raw.weekKey !== weekKey) {
+          return { totalXp: Number(raw.totalXp) || 0, weeklyXp: 0, weekKey };
+        }
+        return { ...defaults, ...raw };
+      }
+    } catch {}
+    return defaults;
+  }
+
+  addXp(amount, source = "activity") {
+    const pts = Math.max(0, Math.round(Number(amount) || 0));
+    if (pts <= 0) return;
+    const data = this.loadXpData();
+    data.totalXp += pts;
+    data.weeklyXp += pts;
+    try {
+      localStorage.setItem("examgo_xp_data", JSON.stringify(data));
+    } catch {}
+    this.updateXpUI();
+
+    // Kota dostu lig güncellemesi (arka planda fire-and-forget, her 30 XP'de bir senkron)
+    if (data.weeklyXp % 30 < pts || source === "daily_quests_bonus") {
+      const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: "YDS" };
+      window.questionStatsService?.submitWeeklyLeagueXp?.(this.userName || "Aday", profile.shortName, data.weeklyXp);
+    }
+  }
+
+  updateXpUI() {
+    const data = this.loadXpData();
+    const level = Math.floor(data.totalXp / 150) + 1;
+    const homeRankTxt = document.getElementById("homeXpRankText");
+    if (homeRankTxt) {
+      homeRankTxt.textContent = `Seviye ${level} • ${data.totalXp} XP`;
+    } else {
+      const homeBadge = document.getElementById("homeXpRankBadge");
+      if (homeBadge) homeBadge.textContent = `Seviye ${level} • ${data.totalXp} XP`;
+    }
+    const profLvl = document.getElementById("profileXpLevelText");
+    if (profLvl) profLvl.textContent = `Seviye ${level}`;
+    const profXp = document.getElementById("profileTotalXpText");
+    if (profXp) profXp.textContent = `${data.totalXp} XP`;
+    const profName = document.getElementById("profileUserNameText");
+    if (profName) profName.textContent = this.userName || "Aday";
+  }
+
+  // --- 2 Dakikalık Seviye Teşhis Testi (6 Soru) & 5 Soruluk Konu Mikro Setleri ---
+  updateDiagnosticStatusPillUI() {
+    const pill = document.getElementById("diagnosticStatusPill");
+    if (!pill) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem("examgo_last_diagnostic") || "null");
+      if (saved && typeof saved.accPct === "number") {
+        const profile = window.examProfileManager?.getSelectedProfile?.() || { id: "yds" };
+        const formatted = window.examProfileManager?.formatMetricFromAccuracy?.(saved.accPct, profile.id, {
+          total: saved.total || 6,
+          correct: saved.correct || 0
+        });
+        pill.textContent = `Sonuç: ${formatted?.display || saved.display || `%${saved.accPct}`}`;
+        return;
+      }
+    } catch {}
+    pill.textContent = "6 Soru";
+  }
+
+  _updateSpecialSetBannerProgress() {
+    const banner = document.getElementById("specialSetBanner");
+    if (!banner || banner.classList.contains("hidden")) return;
+    const total = this.filteredQuestions?.length || 5;
+    let answered = 0;
+    if (this.isDiagnosticMode) {
+      answered = this.filteredQuestions.filter((q) => this.diagnosticSessionAnswers?.[q.id] || this.userAnswers[q.id]).length;
+    } else if (this.isMicroSetMode) {
+      answered = this.filteredQuestions.filter((q) => this.microSetAnswers?.[q.id] || this.userAnswers[q.id]).length;
+    }
+    const pill = document.getElementById("specialSetBannerCountPill");
+    if (pill) pill.textContent = `${answered} / ${total} Çözüldü`;
+  }
+
+  exitSpecialModeToStudy() {
+    this.cleanupSpecialQuestionModes();
+    this.switchMainTab("study", true);
+    window.ydsAdService?.showBanner();
+  }
+
+  startPlacementDiagnostic() {
+    this.cleanupSpecialQuestionModes();
+    if (this.isExamMode) {
+      this.stopExamSmartTimer();
+      this.isExamMode = false;
+      document.getElementById("examModeBanner")?.classList.add("hidden");
+    }
+
+    const pool = window.questionRepo ? window.questionRepo.getAlistirmaQuestions() : (window.PRACTICE_YDS_QUESTIONS || []);
+    const fallback = window.questionRepo ? window.questionRepo.getAllUserFacingQuestions() : pool;
+    const src = pool.length >= 6 ? pool : fallback;
+    if (!src || src.length === 0) return;
+
+    const targetCats = ["Kelime Bilgisi", "Dilbilgisi", "Cloze Test", "Cümle Tamamlama", "Ceviri", "Okuma Anlama"];
+    const picked = [];
+    const usedIds = new Set();
+
+    targetCats.forEach((cat) => {
+      const cands = src.filter((q) => q.category === cat && !usedIds.has(q.id));
+      if (cands.length > 0) {
+        const chosen = cands[Math.floor(Math.random() * cands.length)];
+        picked.push(chosen);
+        usedIds.add(chosen.id);
+      }
+    });
+    while (picked.length < 6 && src.length > picked.length) {
+      const cand = src[Math.floor(Math.random() * src.length)];
+      if (!usedIds.has(cand.id)) {
+        picked.push(cand);
+        usedIds.add(cand.id);
+      }
+    }
+
+    this.diagnosticBackup = {};
+    this.diagnosticSessionAnswers = {};
+    picked.forEach((q) => {
+      if (this.practiceAnswers[q.id]) {
+        this.diagnosticBackup[q.id] = this.practiceAnswers[q.id];
+        delete this.practiceAnswers[q.id];
+      }
+    });
+
+    this.isPracticeMode = true;
+    this.isDiagnosticMode = true;
+    this.activePool = picked;
+    this.filteredQuestions = picked;
+    this.currentIndex = 0;
+
+    this.showQuestionView("practice");
+    this.setSpecialFocusedQuestionChrome(true);
+
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setTxt("specialSetBannerTitle", "2 Dakikada Seviye Teşhis Testi");
+    setTxt("specialSetBannerSub", "6 farklı soru tipiyle seviyen ölçülüyor • Filtreler test boyunca kilitlidir.");
+    document.getElementById("specialSetBanner")?.classList.remove("hidden");
+
+    const badge = document.getElementById("questionViewModeBadge");
+    if (badge) {
+      badge.textContent = "2 Dakikada Seviye Teşhisi (6 Soru)";
+      badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300";
+    }
+    this._updateSpecialSetBannerProgress();
+    this.updateStats();
+    this.renderQuestion();
+    this.renderQuestionGrid();
+  }
+
+  finishPlacementDiagnostic() {
+    if (!this.isDiagnosticMode) return;
+    const total = this.filteredQuestions.length || 6;
+    const correct = this.filteredQuestions.filter((q) => (this.diagnosticSessionAnswers?.[q.id] || this.userAnswers[q.id])?.isCorrect).length;
+    const wrongItems = this.filteredQuestions.filter((q) => !(this.diagnosticSessionAnswers?.[q.id] || this.userAnswers[q.id])?.isCorrect);
+    const weakCategory = wrongItems[0]?.category || this.filteredQuestions[0]?.category || "Kelime Bilgisi";
+
+    const accPct = Math.round((correct / total) * 100);
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { id: "yds", name: "YDS" };
+    const formatted = window.examProfileManager?.formatMetricFromAccuracy?.(accPct, profile.id, { total, correct }) || { display: `${accPct} Puan`, bandLabel: "Orta" };
+
+    this.isDiagnosticMode = false;
+    this.addXp(60, "diagnostic_completed");
+    window.examgoAnalytics?.logEvent("diagnostic_completed", { exam_id: profile.id, correct, score_pct: accPct });
+
+    try {
+      localStorage.setItem("examgo_last_diagnostic", JSON.stringify({
+        examId: profile.id,
+        examName: profile.name,
+        accPct,
+        display: formatted.display,
+        bandLabel: formatted.bandLabel,
+        correct,
+        total,
+        weakCategory,
+        ts: Date.now()
+      }));
+    } catch {}
+    this.updateDiagnosticStatusPillUI();
+
+    this.openSpecialResultModal({
+      mode: "diagnostic",
+      badge: "2 DAKİKADA SEVİYE TEŞHİSİ",
+      title: `${profile.shortName || profile.name} Seviye Karnen`,
+      sub: `6 temel soru tipinden ${correct} doğru yanıt verdin.`,
+      metricLabel: `Tahmini ${profile.shortName || profile.name} Seviyen`,
+      bigMetric: `${formatted.display} (${correct}/${total})`,
+      bandBadge: `Band: ${formatted.bandLabel}`,
+      correct,
+      wrong: total - correct,
+      xp: 60,
+      advice: wrongItems.length > 0
+        ? `Özellikle "${weakCategory}" sorularında net artışı şansın yüksek. Tek tıkla 5 soruluk mini antrenmana başlayabilirsin.`
+        : "Harika başlangıç! Tüm soru tiplerinde dengeli bir temelin var; şimdi 5 dakikalık Sprint veya 80 soruluk denemeye geçebilirsin.",
+      primaryLabel: wrongItems.length > 0 ? `Zayıf Konumu Çalış (${weakCategory})` : "Yeni 5 Soruluk Karma Set Çöz",
+      weakCategory: wrongItems.length > 0 ? weakCategory : "all",
+      sharePayload: {
+        badge: "2 DK SEVİYE TEŞHİS KARNESİ",
+        title: `${profile.name} Tahmini Seviyem`,
+        bigMetric: formatted.display,
+        subMetric: `${correct} / ${total} Doğru • ${formatted.bandLabel}`,
+        stats: [
+          { label: "DOĞRU", value: `${correct}/${total}` },
+          { label: "BAND", value: formatted.bandLabel },
+          { label: "ÖNERİ", value: weakCategory }
+        ],
+        shareText: `ExamGo 2 dakikalık ${profile.name} seviye testinde tahmini ${formatted.display} (${correct}/${total}) aldım!\n\nSen de seviyeni ücretsiz ölç: https://eneskonur.github.io/indir?src=diagnostic`
+      }
+    });
+  }
+
+  startMicroSet(category = "all") {
+    this.cleanupSpecialQuestionModes();
+    if (this.isExamMode) {
+      this.stopExamSmartTimer();
+      this.isExamMode = false;
+      document.getElementById("examModeBanner")?.classList.add("hidden");
+    }
+
+    const pool = window.questionRepo ? window.questionRepo.getAllUserFacingQuestions() : [];
+    if (!pool || pool.length === 0) return;
+
+    const profile = window.examProfileManager?.getSelectedProfile?.();
+    let candidates = category === "all"
+      ? pool
+      : pool.filter((q) => q.category === category);
+
+    if (candidates.length < 5) candidates = pool;
+
+    // Çözülmemişleri öne al, yetmezse kalanları ekle (ancak geçici kilidi kaldır ki 5 soru da çözülebilsin)
+    const unsolved = candidates.filter((q) => !this.practiceAnswers[q.id] && !this.examAnswers[q.id]);
+    let chosenPool = unsolved.length >= 5 ? unsolved : candidates;
+    if (profile && profile.domain && profile.domain !== "all") {
+      const domainMatches = chosenPool.filter((q) =>
+        window.examProfileManager.classifyDomainTags(`${q.passage || ""} ${q.questionText || ""}`).includes(profile.domain)
+      );
+      if (domainMatches.length >= 5) chosenPool = domainMatches;
+    }
+
+    const selected = [...chosenPool].sort(() => Math.random() - 0.5).slice(0, 5);
+    this.microSetBackup = {};
+    this.microSetAnswers = {};
+    this.activeMicroSetCategory = category;
+
+    selected.forEach((q) => {
+      if (this.practiceAnswers[q.id]) {
+        this.microSetBackup[q.id] = this.practiceAnswers[q.id];
+        delete this.practiceAnswers[q.id];
+      }
+    });
+
+    this.isPracticeMode = true;
+    this.isMicroSetMode = true;
+    this.activePool = selected;
+    this.filteredQuestions = selected;
+    this.currentIndex = 0;
+
+    this.showQuestionView("practice");
+    this.setSpecialFocusedQuestionChrome(true);
+
+    const catLabel = category === "all" ? (profile?.shortName || "Karışık") : category;
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setTxt("specialSetBannerTitle", `5 Soruluk Mikro Set • ${catLabel}`);
+    setTxt("specialSetBannerSub", "Tüm 5 soruyu bitirince konu özeti ve +25 XP bonus kazanırsın.");
+    document.getElementById("specialSetBanner")?.classList.remove("hidden");
+
+    const badge = document.getElementById("questionViewModeBadge");
+    if (badge) {
+      badge.textContent = `5 Soruluk Mikro Set • ${catLabel}`;
+      badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300";
+    }
+    this._updateSpecialSetBannerProgress();
+    this.updateStats();
+    this.renderQuestion();
+    this.renderQuestionGrid();
+  }
+
+  finishMicroSetMode() {
+    if (!this.isMicroSetMode) return;
+    const total = this.filteredQuestions.length || 5;
+    const correct = this.filteredQuestions.filter((q) => (this.microSetAnswers?.[q.id] || this.userAnswers[q.id])?.isCorrect).length;
+    const wrong = total - correct;
+    const accPct = Math.round((correct / total) * 100);
+    const cat = this.activeMicroSetCategory || "all";
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: "YDS" };
+    const catLabel = cat === "all" ? `${profile.shortName} Karma` : cat;
+
+    this.isMicroSetMode = false;
+    this.addXp(25, "micro_set_completed");
+    window.examgoAnalytics?.logEvent("micro_set_completed", { category: cat, correct, total });
+
+    this.openSpecialResultModal({
+      mode: "microset",
+      badge: "3 DAKİKALIK MİKRO SET",
+      title: `${catLabel} Tamamlandı!`,
+      sub: `${total} soruda ${correct} doğru yaparak +25 bonus XP kazandın.`,
+      metricLabel: "Mikro Set Başarın",
+      bigMetric: `%${accPct} (${correct}/${total})`,
+      bandBadge: correct >= 4 ? "Harika Tempo" : (correct >= 3 ? "İyi Gelişim" : "Tekrar Önerilir"),
+      correct,
+      wrong,
+      xp: 25,
+      advice: correct >= 4
+        ? `${catLabel} konusunda çok iyi durumdasın! Aynı konudan yeni 5 soruluk tur açabilir veya farklı bir alana geçebilirsin.`
+        : `Yanlış yaptığın sorular hata havuzuna kaydedildi. Aşağıdan yeni bir ${catLabel} seti çözerek hızlanabilirsin.`,
+      primaryLabel: `Yeni 5 Soruluk Set (${catLabel})`,
+      microCategory: cat,
+      sharePayload: {
+        badge: "3 DK MİKRO SET SONUCU",
+        title: `${catLabel} • 5 Soru`,
+        bigMetric: `%${accPct}`,
+        subMetric: `${correct} / ${total} Doğru • +25 Bonus XP`,
+        stats: [
+          { label: "DOĞRU", value: `${correct}` },
+          { label: "YANLIŞ", value: `${wrong}` },
+          { label: "KONU", value: catLabel }
+        ],
+        shareText: `ExamGo'da 3 dakikalık ${catLabel} mikro setinde %${accPct} (${correct}/${total}) yaptım!\n\nSen de dene: https://eneskonur.github.io/indir?src=microset`
+      }
+    });
+  }
+
+  openSpecialResultModal(cfg) {
+    this._activeSpecialResultCfg = cfg;
+    const modal = document.getElementById("specialResultModal");
+    if (!modal) return;
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    setTxt("specialResultBadge", cfg.badge || "ÖZET");
+    setTxt("specialResultTitle", cfg.title || "Set Tamamlandı");
+    setTxt("specialResultSub", cfg.sub || "");
+    setTxt("specialResultMetricLabel", cfg.metricLabel || "Sonuç");
+    setTxt("specialResultBigMetric", cfg.bigMetric || "");
+    setTxt("specialResultBandBadge", cfg.bandBadge || "");
+    setTxt("specialResultCorrect", cfg.correct ?? 0);
+    setTxt("specialResultWrong", cfg.wrong ?? 0);
+    setTxt("specialResultXp", `+${cfg.xp || 25} XP`);
+    setTxt("specialResultAdviceBox", cfg.advice || "");
+    setTxt("specialResultPrimaryBtn", cfg.primaryLabel || "Devam Et →");
+
+    this.lockScroll();
+    modal.classList.remove("hidden");
+  }
+
+  closeSpecialResultModal() {
+    this.unlockScroll();
+    document.getElementById("specialResultModal")?.classList.add("hidden");
+  }
+
+  runSpecialResultPrimaryAction() {
+    const cfg = this._activeSpecialResultCfg;
+    this.closeSpecialResultModal();
+    if (!cfg) return;
+    if (cfg.mode === "diagnostic") {
+      this.startMicroSet(cfg.weakCategory || "all");
+    } else {
+      this.startMicroSet(cfg.microCategory || "all");
+    }
+  }
+
+  shareSpecialResult() {
+    const cfg = this._activeSpecialResultCfg;
+    if (cfg?.sharePayload) {
+      window.examgoGrowth?.shareResultCard?.(cfg.sharePayload);
+    }
+  }
+
+  // --- 60 Saniye Kelime Eşleştirme Oyunu (Match Rush) ---
+  startMatchRush() {
+    const modal = document.getElementById("matchRushModal");
+    if (!modal) return;
+    const vocab = typeof VOCAB_LIST !== "undefined" && Array.isArray(VOCAB_LIST) ? VOCAB_LIST : [];
+    if (vocab.length < 10) return;
+
+    this.isMatchRushActive = true;
+    this.matchRushSecondsLeft = 60;
+    this.matchRushScore = 0;
+    this.matchRushCombo = 1;
+    this.matchRushMatchedCount = 0;
+    this.matchRushSelectedLeft = null;
+    this.matchRushSelectedRight = null;
+    this._matchRushWrongLeft = null;
+    this._matchRushWrongRight = null;
+    this._matchRushWrongLock = false;
+    this._matchRushQueue = [...vocab].sort(() => Math.random() - 0.5);
+
+    document.getElementById("matchRushBoard")?.classList.remove("hidden");
+    document.getElementById("matchRushSummary")?.classList.add("hidden");
+    this.lockScroll();
+    modal.classList.remove("hidden");
+
+    this._refillMatchRushRound();
+    this._startMatchRushTimerInterval();
+  }
+
+  _startMatchRushTimerInterval() {
+    if (this.matchRushTimer) clearInterval(this.matchRushTimer);
+    const updateTimerUI = () => {
+      const el = document.getElementById("matchRushTimerText");
+      if (el) el.textContent = `${this.matchRushSecondsLeft}s`;
+    };
+    updateTimerUI();
+    this.matchRushTimer = setInterval(() => {
+      this.matchRushSecondsLeft--;
+      updateTimerUI();
+      if (this.matchRushSecondsLeft <= 0) {
+        this.finishMatchRush();
+      }
+    }, 1000);
+  }
+
+  _refillMatchRushRound() {
+    if (!this._matchRushQueue || this._matchRushQueue.length < 12) {
+      this._matchRushQueue = [...(VOCAB_LIST || [])].sort(() => Math.random() - 0.5);
+    }
+
+    // Aynı turda eş anlamlı/birebir aynı kısa Türkçe karşılıkların çakışmasını önle
+    const picked = [];
+    const seenWords = new Set();
+    const seenMeanings = new Set();
+    let safety = 0;
+    while (picked.length < 5 && safety < 80) {
+      safety++;
+      if (this._matchRushQueue.length === 0) {
+        this._matchRushQueue = [...(VOCAB_LIST || [])].sort(() => Math.random() - 0.5);
+      }
+      const cand = this._matchRushQueue.shift();
+      if (!cand || !cand.word || !cand.tr) continue;
+      const wKey = String(cand.word).toLowerCase().trim();
+      const shortTr = String(cand.tr).split(",")[0].trim();
+      const trKey = shortTr.toLowerCase();
+      if (!shortTr || seenWords.has(wKey) || seenMeanings.has(trKey)) continue;
+      seenWords.add(wKey);
+      seenMeanings.add(trKey);
+      picked.push({ id: picked.length, word: cand.word, tr: shortTr, matched: false });
+    }
+
+    this.matchRushPairs = picked;
+    this._matchRushRightOrder = [...this.matchRushPairs].sort(() => Math.random() - 0.5);
+    this.matchRushSelectedLeft = null;
+    this.matchRushSelectedRight = null;
+    this._matchRushWrongLeft = null;
+    this._matchRushWrongRight = null;
+    this._matchRushWrongLock = false;
+    this.renderMatchRushBoard();
+  }
+
+  renderMatchRushBoard() {
+    const leftCol = document.getElementById("matchRushLeftCol");
+    const rightCol = document.getElementById("matchRushRightCol");
+    if (!leftCol || !rightCol) return;
+
+    const scoreEl = document.getElementById("matchRushScoreText");
+    const comboEl = document.getElementById("matchRushComboText");
+    if (scoreEl) scoreEl.textContent = String(this.matchRushScore);
+    if (comboEl) comboEl.textContent = `x${this.matchRushCombo}`;
+
+    leftCol.innerHTML = this.matchRushPairs.map((p) => {
+      const sel = this.matchRushSelectedLeft === p.id;
+      const isWrong = this._matchRushWrongLeft === p.id;
+      const cls = p.matched
+        ? "bg-emerald-100 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 opacity-45"
+        : isWrong
+          ? "bg-rose-600 text-white border-rose-600 ring-2 ring-rose-400 animate-pulse"
+          : (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white");
+      return `<button type="button" ${p.matched ? "disabled" : ""} onclick="ydsApp.selectMatchRushItem('left', ${p.id})" class="w-full p-3 rounded-2xl border text-xs sm:text-sm font-black capitalize transition active:scale-95 ${cls}">${this.escapeHtml(p.word)}</button>`;
+    }).join("");
+
+    rightCol.innerHTML = (this._matchRushRightOrder || []).map((p) => {
+      const sel = this.matchRushSelectedRight === p.id;
+      const isWrong = this._matchRushWrongRight === p.id;
+      const cls = p.matched
+        ? "bg-emerald-100 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 opacity-45"
+        : isWrong
+          ? "bg-rose-600 text-white border-rose-600 ring-2 ring-rose-400 animate-pulse"
+          : (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-800 dark:text-gray-100");
+      return `<button type="button" ${p.matched ? "disabled" : ""} onclick="ydsApp.selectMatchRushItem('right', ${p.id})" class="w-full p-3 rounded-2xl border text-xs sm:text-sm font-bold transition active:scale-95 ${cls}">${this.escapeHtml(p.tr)}</button>`;
+    }).join("");
+  }
+
+  selectMatchRushItem(side, id) {
+    if (!this.isMatchRushActive || this._matchRushWrongLock) return;
+    if (side === "left") {
+      this.matchRushSelectedLeft = (this.matchRushSelectedLeft === id) ? null : id;
+    } else {
+      this.matchRushSelectedRight = (this.matchRushSelectedRight === id) ? null : id;
+    }
+
+    if (this.matchRushSelectedLeft !== null && this.matchRushSelectedRight !== null) {
+      if (this.matchRushSelectedLeft === this.matchRushSelectedRight) {
+        const pair = this.matchRushPairs.find((p) => p.id === id);
+        if (pair) pair.matched = true;
+        this.matchRushMatchedCount++;
+        this.matchRushScore += 10 * this.matchRushCombo;
+        this.matchRushCombo = Math.min(5, this.matchRushCombo + 1);
+        this.playCorrectSound?.();
+        this.recordDailyActivity(1);
+        this.recordQuestProgress?.("vocab", 1);
+
+        this.matchRushSelectedLeft = null;
+        this.matchRushSelectedRight = null;
+        if (this.matchRushPairs.every((p) => p.matched)) {
+          this._refillMatchRushRound();
+          return;
+        }
+      } else {
+        this.matchRushCombo = 1;
+        this.playWrongSound?.();
+        this._matchRushWrongLeft = this.matchRushSelectedLeft;
+        this._matchRushWrongRight = this.matchRushSelectedRight;
+        this._matchRushWrongLock = true;
+        this.renderMatchRushBoard();
+        setTimeout(() => {
+          this._matchRushWrongLeft = null;
+          this._matchRushWrongRight = null;
+          this._matchRushWrongLock = false;
+          this.matchRushSelectedLeft = null;
+          this.matchRushSelectedRight = null;
+          if (this.isMatchRushActive) this.renderMatchRushBoard();
+        }, 320);
+        return;
+      }
+    }
+    this.renderMatchRushBoard();
+  }
+
+  finishMatchRush() {
+    if (this.matchRushTimer) {
+      clearInterval(this.matchRushTimer);
+      this.matchRushTimer = null;
+    }
+    this.isMatchRushActive = false;
+
+    const prevBest = parseInt(localStorage.getItem("examgo_match_rush_best") || "0", 10) || 0;
+    const isNewBest = this.matchRushScore > prevBest;
+    if (isNewBest) {
+      localStorage.setItem("examgo_match_rush_best", String(this.matchRushScore));
+      const badge = document.getElementById("matchRushBestBadge");
+      if (badge) badge.textContent = `Rekor: ${this.matchRushScore} Puan`;
+    }
+
+    const earnedXp = Math.min(60, Math.max(10, Math.round(this.matchRushMatchedCount * 2)));
+    this.addXp(earnedXp, "match_rush");
+    window.examgoAnalytics?.logEvent("match_rush_completed", { score: this.matchRushScore, matched: this.matchRushMatchedCount });
+
+    document.getElementById("matchRushBoard")?.classList.add("hidden");
+    const sum = document.getElementById("matchRushSummary");
+    if (sum) sum.classList.remove("hidden");
+    const titleEl = document.getElementById("matchRushEndTitle");
+    if (titleEl) titleEl.textContent = isNewBest ? `Yeni Rekor: ${this.matchRushScore} Puan!` : `Oyun Bitti: ${this.matchRushScore} Puan`;
+    const descEl = document.getElementById("matchRushEndDesc");
+    if (descEl) descEl.textContent = `60 saniyede ${this.matchRushMatchedCount} kelime eşleştirdin ve +${earnedXp} XP kazandın!`;
+  }
+
+  closeMatchRush() {
+    if (this.matchRushTimer) {
+      clearInterval(this.matchRushTimer);
+      this.matchRushTimer = null;
+    }
+    this.isMatchRushActive = false;
+    this.unlockScroll();
+    document.getElementById("matchRushModal")?.classList.add("hidden");
+  }
+
+  shareMatchRushScore() {
+    window.examgoGrowth?.shareResultCard({
+      badge: "MATCH RUSH • 60 SANİYE",
+      title: "Kelime Eşleştirme Skorum",
+      bigMetric: `${this.matchRushScore} Puan`,
+      subMetric: `${this.matchRushMatchedCount} Doğru Eşleşme`,
+      stats: [
+        { label: "Süre", value: "60 sn" },
+        { label: "Eşleşme", value: String(this.matchRushMatchedCount) },
+        { label: "Rekor", value: localStorage.getItem("examgo_match_rush_best") || String(this.matchRushScore) }
+      ]
+    });
+  }
+
+  // --- Arkadaşla Ortak Soru Çözüm & Oda Sistemi (Oda Kodu + Canlı Firestore + Çevrimdışı LCG Yedek) ---
+  _getDuelCategoryList() {
+    return ["all", "Kelime Bilgisi", "Dilbilgisi", "Cloze Test", "Cümle Tamamlama", "Ceviri", "Okuma Anlama"];
+  }
+
+  _encodeDuelRoomCode(count = 5, category = "all") {
+    const seedHex = Math.floor(4096 + Math.random() * 61000).toString(16).toUpperCase().padStart(4, "0").slice(0, 4);
+    const countChar = Number(count) === 10 ? "A" : "5";
+    const cats = this._getDuelCategoryList();
+    const catIdx = Math.max(0, cats.indexOf(category));
+    return `${seedHex}${countChar}${catIdx}`;
+  }
+
+  _decodeDuelRoomSpec(rawCode) {
+    const normalized = window.questionStatsService?.normalizeDuelRoomCode?.(rawCode) || String(rawCode || "").trim().toUpperCase();
+    const cats = this._getDuelCategoryList();
+
+    // Eski format EG-7B2C veya EG-7B2C-4S68 desteği
+    if (normalized.startsWith("EG-")) {
+      const parts = normalized.split("-");
+      const seedHex = parts[1] || "1A2B";
+      let seed = parseInt(seedHex, 16);
+      if (isNaN(seed)) seed = 12345;
+      let rivalScore = null;
+      let rivalSec = null;
+      if (parts[2] && parts[2].includes("S")) {
+        const [sc, tm] = parts[2].split("S");
+        rivalScore = parseInt(sc, 10);
+        rivalSec = parseInt(tm, 10);
+      }
+      return { roomCode: normalized, seed, count: 5, category: "all", rivalScore, rivalSec };
+    }
+
+    const clean = normalized.replace(/[^A-Z0-9]/g, "");
+    const seedHex = clean.slice(0, 4) || "1A2B";
+    let seed = parseInt(seedHex, 16);
+    if (isNaN(seed)) {
+      seed = Array.from(clean).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) % 65536, 7);
+    }
+    const countChar = clean[4] || "5";
+    const count = countChar === "A" ? 10 : 5;
+    const catIdx = parseInt(clean[5] || "0", 10);
+    const category = cats[catIdx] || "all";
+    return { roomCode: clean, seed, count, category, rivalScore: null, rivalSec: null };
+  }
+
+  _resolveDuelQuestions(roomSpec, questionIds = null) {
+    const allPool = window.questionRepo ? window.questionRepo.getAlistirmaQuestions() : (window.PRACTICE_YDS_QUESTIONS || []);
+    const allUserFacing = window.questionRepo ? window.questionRepo.getAllUserFacingQuestions() : allPool;
+
+    if (Array.isArray(questionIds) && questionIds.length > 0) {
+      const byId = new Map(allUserFacing.map((q) => [String(q.id), q]));
+      const exact = questionIds.map((id) => byId.get(String(id))).filter(Boolean);
+      if (exact.length >= 3) return exact;
+    }
+
+    const count = roomSpec?.count || 5;
+    const cat = roomSpec?.category || "all";
+    let catPool = cat === "all" ? allPool : allPool.filter((q) => q.category === cat);
+    if (catPool.length < count) {
+      catPool = cat === "all" ? allUserFacing : allUserFacing.filter((q) => q.category === cat);
+    }
+    if (catPool.length < count) catPool = allPool;
+    if (!catPool || catPool.length === 0) return [];
+
+    const indices = new Set();
+    let s = (roomSpec?.seed || 12345) >>> 0;
+    let guard = 0;
+    while (indices.size < Math.min(count, catPool.length) && guard < 200) {
+      guard++;
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      indices.add(s % catPool.length);
+    }
+    return Array.from(indices).map((idx) => catPool[idx]).filter(Boolean);
+  }
+
+  _loadRecentDuelRooms() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("examgo_recent_duel_rooms") || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  }
+
+  _saveRecentDuelRoom(roomEntry) {
+    if (!roomEntry || !roomEntry.roomCode) return;
+    const list = this._loadRecentDuelRooms().filter((r) => r.roomCode !== roomEntry.roomCode);
+    list.unshift({
+      roomCode: roomEntry.roomCode,
+      count: roomEntry.count || 5,
+      category: roomEntry.category || "all",
+      myScoreText: roomEntry.myScoreText || "",
+      ts: Date.now()
+    });
+    try {
+      localStorage.setItem("examgo_recent_duel_rooms", JSON.stringify(list.slice(0, 5)));
+    } catch {}
+  }
+
+  _renderRecentDuelRoomsUI() {
+    const box = document.getElementById("duelRecentRoomsBox");
+    const listEl = document.getElementById("duelRecentRoomsList");
+    if (!box || !listEl) return;
+    const recent = this._loadRecentDuelRooms();
+    if (recent.length === 0) {
+      box.classList.add("hidden");
+      listEl.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    listEl.innerHTML = recent.map((r) => `
+      <button type="button" onclick="ydsApp.joinDuelByCode('${this.escapeHtml(r.roomCode)}')" class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 flex items-center justify-between gap-2 text-xs hover:border-violet-400 transition">
+        <span class="font-mono font-black text-violet-700 dark:text-violet-300">${this.escapeHtml(r.roomCode)}</span>
+        <span class="text-gray-500 dark:text-gray-300 truncate">${r.count || 5} Soru • ${r.category === "all" ? "Karışık" : this.escapeHtml(r.category)} ${r.myScoreText ? `(${this.escapeHtml(r.myScoreText)})` : ""}</span>
+        <span class="font-extrabold text-indigo-600 dark:text-indigo-400 shrink-0">Aç →</span>
+      </button>
+    `).join("");
+  }
+
+  selectDuelCount(count) {
+    if (!this.duelConfig) this.duelConfig = { count: 5, category: "all" };
+    this.duelConfig.count = Number(count) === 10 ? 10 : 5;
+    [5, 10].forEach((val) => {
+      const btn = document.getElementById(`duelCountBtn_${val}`);
+      if (!btn) return;
+      btn.className = val === this.duelConfig.count
+        ? "px-3 py-1.5 rounded-xl text-xs font-black bg-violet-600 text-white"
+        : "px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600";
+    });
+  }
+
+  selectDuelCategory(cat) {
+    if (!this.duelConfig) this.duelConfig = { count: 5, category: "all" };
+    this.duelConfig.category = cat || "all";
+  }
+
+  showDuelModalView(view = "setup") {
+    const errEl = document.getElementById("duelInputError");
+    if (errEl) errEl.classList.add("hidden");
+
+    ["setup", "lobby", "scoreboard"].forEach((v) => {
+      const el = document.getElementById(`duel${v.charAt(0).toUpperCase() + v.slice(1)}View`);
+      if (el) el.classList.toggle("hidden", v !== view);
+    });
+    if (view === "setup") {
+      this._renderRecentDuelRoomsUI();
+    }
+  }
+
+  openDuelModal(initialView = "setup") {
+    if (!this.duelConfig) this.duelConfig = { count: 5, category: "all" };
+    this.selectDuelCount(this.duelConfig.count);
+    const catSel = document.getElementById("duelCategorySelect");
+    if (catSel) catSel.value = this.duelConfig.category || "all";
+    this.showDuelModalView(initialView);
+    this.lockScroll();
+    document.getElementById("duelModal")?.classList.remove("hidden");
+  }
+
+  closeDuelModal() {
+    this.unlockScroll();
+    document.getElementById("duelModal")?.classList.add("hidden");
+    if (!this.isDuelMode) {
+      this._stopDuelRoomPolling();
+      if (this._duelRoomUnsub) {
+        try { this._duelRoomUnsub(); } catch (_) {}
+        this._duelRoomUnsub = null;
+      }
+    }
+  }
+
+  openDuelRoomModalFromBanner() {
+    if (!this.activeDuelRoom) {
+      this.openDuelModal("setup");
+      return;
+    }
+    this._renderDuelParticipantsUI();
+    this.refreshDuelRoomState();
+    if (!this.isDuelMode && this.lastDuelResult?.roomCode === this.activeDuelRoom.roomCode) {
+      this._renderDuelScoreboardUI(this.lastDuelResult.correct, this.lastDuelResult.sec, this.lastDuelResult.total);
+      this.openDuelModal("scoreboard");
+    } else {
+      this.openDuelModal("lobby");
+    }
+  }
+
+  _buildLocalParticipantSnapshot(status = "lobby", answered = 0, correct = 0, wrong = 0, elapsedSec = 0) {
+    const uid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: "YDS" };
+    const picks = {};
+    Object.entries(this.duelAnswers || {}).forEach(([qid, ans]) => {
+      if (ans && ans.selected) {
+        picks[String(qid)] = {
+          selected: String(ans.selected).slice(0, 2),
+          isCorrect: !!ans.isCorrect,
+          ts: Number(ans.timestamp) || Date.now()
+        };
+      }
+    });
+    return {
+      uid,
+      name: this.userName || "Aday",
+      exam: profile.shortName || "YDS",
+      status,
+      answered,
+      correct,
+      wrong,
+      total: this.activeDuelRoom?.count || 5,
+      elapsedSec,
+      isHost: this.activeDuelRoom?.hostUid === uid,
+      picks,
+      updatedAt: Date.now()
+    };
+  }
+
+  _updateDuelCloudSyncBadge(isCloud = null) {
+    const badge = document.getElementById("duelCloudSyncBadge");
+    if (!badge) return;
+    if (isCloud === true) {
+      badge.textContent = "Bulut Odası Aktif";
+      badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-100";
+    } else if (isCloud === false) {
+      badge.textContent = "Çevrimdışı Yedek Mod";
+      badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/25 text-amber-100";
+    } else {
+      badge.textContent = "Buluta Bağlanıyor...";
+      badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white";
+    }
+  }
+
+  _stopDuelRoomPolling() {
+    if (this._duelPollTimer) {
+      clearInterval(this._duelPollTimer);
+      this._duelPollTimer = null;
+    }
+  }
+
+  _startDuelRoomPolling(roomCode) {
+    this._stopDuelRoomPolling();
+    this._duelPollTimer = setInterval(async () => {
+      if (!this.activeDuelRoom || this.activeDuelRoom.roomCode !== roomCode) {
+        this._stopDuelRoomPolling();
+        return;
+      }
+      const modalOpen = !document.getElementById("duelModal")?.classList.contains("hidden");
+      if (!this.isDuelMode && !modalOpen) {
+        this._stopDuelRoomPolling();
+        return;
+      }
+      const remote = await window.questionStatsService?.fetchDuelRoom?.(roomCode);
+      if (remote && this.activeDuelRoom?.roomCode === roomCode) {
+        this._mergeRemoteDuelRoom(remote);
+      }
+    }, 4000);
+  }
+
+  async createDuelRoomLobby() {
+    if (!this.duelConfig) this.duelConfig = { count: 5, category: "all" };
+    const count = this.duelConfig.count || 5;
+    const category = this.duelConfig.category || "all";
+    const roomCode = this._encodeDuelRoomCode(count, category);
+    const spec = this._decodeDuelRoomSpec(roomCode);
+    const questions = this._resolveDuelQuestions(spec);
+    if (!questions || questions.length < 3) return;
+
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: "YDS" };
+    const me = {
+      uid: myUid,
+      name: this.userName || "Aday",
+      exam: profile.shortName || "YDS",
+      status: "lobby",
+      answered: 0,
+      correct: 0,
+      wrong: 0,
+      total: questions.length,
+      elapsedSec: 0,
+      isHost: true,
+      updatedAt: Date.now()
+    };
+
+    this.activeDuelRoom = {
+      roomCode,
+      seed: spec.seed,
+      count: questions.length,
+      category,
+      hostUid: myUid,
+      hostName: me.name,
+      questionIds: questions.map((q) => q.id),
+      questions,
+      participants: [me]
+    };
+
+    this._saveRecentDuelRoom({ roomCode, count: questions.length, category });
+    this._updateDuelCloudSyncBadge(null);
+    this._subscribeToActiveDuelRoom(roomCode);
+    this._startDuelRoomPolling(roomCode);
+    this._renderDuelParticipantsUI();
+    this.showDuelModalView("lobby");
+
+    // Arka planda Firestore odasını oluştur
+    const meta = {
+      createdAt: Date.now(),
+      hostUid: myUid,
+      hostName: me.name,
+      category,
+      count: questions.length,
+      questionIds: questions.map((q) => q.id)
+    };
+    window.questionStatsService?.createOrJoinDuelRoom?.(roomCode, meta, me).then((remote) => {
+      if (remote && this.activeDuelRoom?.roomCode === roomCode) {
+        this._updateDuelCloudSyncBadge(true);
+        this._mergeRemoteDuelRoom(remote);
+      } else {
+        this._updateDuelCloudSyncBadge(false);
+      }
+    }).catch(() => {
+      this._updateDuelCloudSyncBadge(false);
+    });
+  }
+
+  joinDuelFromInput() {
+    const raw = (document.getElementById("duelCodeInput")?.value || "").trim();
+    const errEl = document.getElementById("duelInputError");
+    const clean = window.questionStatsService?.normalizeDuelRoomCode?.(raw) || raw.toUpperCase();
+    if (!clean || clean.length < 4) {
+      if (errEl) {
+        errEl.textContent = "Lütfen geçerli bir 6 haneli oda kodu girin (örn: 7B2C50).";
+        errEl.classList.remove("hidden");
+      }
+      return;
+    }
+    this.joinDuelByCode(clean);
+  }
+
+  async joinDuelByCode(rawCode) {
+    const cleanCode = window.questionStatsService?.normalizeDuelRoomCode?.(rawCode) || String(rawCode || "").trim().toUpperCase();
+    if (!cleanCode || cleanCode.length < 4) return;
+
+    const spec = this._decodeDuelRoomSpec(cleanCode);
+    const remoteRoom = await window.questionStatsService?.fetchDuelRoom?.(cleanCode);
+
+    const questions = this._resolveDuelQuestions(
+      {
+        ...spec,
+        count: remoteRoom?.count || spec.count,
+        category: remoteRoom?.category || spec.category
+      },
+      remoteRoom?.questionIds || null
+    );
+    if (!questions || questions.length === 0) return;
+
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const existingRemoteMe = remoteRoom?.participants?.find((p) => p.uid === myUid);
+    const participants = remoteRoom?.participants ? [...remoteRoom.participants] : [];
+
+    if (!existingRemoteMe) {
+      const me = this._buildLocalParticipantSnapshot("lobby", 0, 0, 0, 0);
+      me.total = questions.length;
+      me.isHost = !remoteRoom || remoteRoom.hostUid === myUid;
+      participants.push(me);
+    }
+
+    if (spec.rivalScore !== null && !participants.some((p) => p.uid === "rival_seed")) {
+      participants.push({
+        uid: "rival_seed",
+        name: "Rakip (Kod)",
+        exam: "YDS",
+        status: "finished",
+        answered: questions.length,
+        correct: spec.rivalScore,
+        wrong: Math.max(0, questions.length - spec.rivalScore),
+        total: questions.length,
+        elapsedSec: spec.rivalSec || 0,
+        isHost: true
+      });
+    }
+
+    this.activeDuelRoom = {
+      roomCode: cleanCode,
+      seed: spec.seed,
+      count: questions.length,
+      category: remoteRoom?.category || spec.category,
+      hostUid: remoteRoom?.hostUid || myUid,
+      hostName: remoteRoom?.hostName || "Kurucu",
+      questionIds: questions.map((q) => q.id),
+      questions,
+      participants
+    };
+
+    this._saveRecentDuelRoom({ roomCode: cleanCode, count: questions.length, category: this.activeDuelRoom.category });
+    this._updateDuelCloudSyncBadge(remoteRoom ? true : null);
+    this._subscribeToActiveDuelRoom(cleanCode);
+    this._startDuelRoomPolling(cleanCode);
+
+    if (!existingRemoteMe) {
+      const meJoin = this._buildLocalParticipantSnapshot("lobby", 0, 0, 0, 0);
+      meJoin.total = questions.length;
+      meJoin.isHost = !remoteRoom || remoteRoom.hostUid === myUid;
+      window.questionStatsService?.createOrJoinDuelRoom?.(cleanCode, remoteRoom ? null : {
+        createdAt: Date.now(),
+        hostUid: myUid,
+        hostName: meJoin.name,
+        category: this.activeDuelRoom.category,
+        count: questions.length,
+        questionIds: questions.map((q) => q.id)
+      }, meJoin).then((remote) => {
+        if (remote && this.activeDuelRoom?.roomCode === cleanCode) {
+          this._updateDuelCloudSyncBadge(true);
+          this._mergeRemoteDuelRoom(remote);
+        } else if (!remoteRoom) {
+          this._updateDuelCloudSyncBadge(false);
+        }
+      }).catch(() => {
+        if (!remoteRoom) this._updateDuelCloudSyncBadge(false);
+      });
+    }
+
+    this.lockScroll();
+    document.getElementById("duelModal")?.classList.remove("hidden");
+    this._renderDuelParticipantsUI();
+
+    if (existingRemoteMe && existingRemoteMe.status === "finished") {
+      this._renderDuelScoreboardUI(existingRemoteMe.correct, existingRemoteMe.elapsedSec, questions.length);
+      this.showDuelModalView("scoreboard");
+    } else {
+      this.showDuelModalView("lobby");
+    }
+  }
+
+  // Geriye dönük URL çağrılarıyla uyum için takma ad
+  startDuelWithSeed(code) {
+    this.joinDuelByCode(code);
+  }
+
+  _subscribeToActiveDuelRoom(roomCode) {
+    if (this._duelRoomUnsub) {
+      try { this._duelRoomUnsub(); } catch (_) {}
+      this._duelRoomUnsub = null;
+    }
+    if (window.questionStatsService?.subscribeDuelRoom) {
+      this._duelRoomUnsub = window.questionStatsService.subscribeDuelRoom(roomCode, (remote) => {
+        if (remote && this.activeDuelRoom?.roomCode === roomCode) {
+          this._mergeRemoteDuelRoom(remote);
+        }
+      });
+    }
+  }
+
+  _mergeRemoteDuelRoom(remote) {
+    if (!remote || !this.activeDuelRoom) return;
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const localMe = this.activeDuelRoom.participants?.find((p) => p.uid === myUid);
+    const list = Array.isArray(remote.participants) ? [...remote.participants] : [];
+    if (localMe && !list.some((p) => p.uid === myUid)) {
+      list.push(localMe);
+    }
+    this.activeDuelRoom.participants = list;
+    this.activeDuelRoom.hostUid = remote.hostUid || this.activeDuelRoom.hostUid;
+    this._updateDuelCloudSyncBadge(true);
+
+    this._renderDuelParticipantsUI();
+    this._updateDuelBannerPeersText();
+
+    const curQ = this.filteredQuestions?.[this.currentIndex];
+    if (curQ) {
+      this.renderDuelQuestionPeersSection(curQ);
+    }
+
+    const scoreboardVisible = !document.getElementById("duelScoreboardView")?.classList.contains("hidden");
+    if (scoreboardVisible) {
+      const me = list.find((p) => p.uid === myUid);
+      this._renderDuelScoreboardUI(me?.correct || 0, me?.elapsedSec || 0, this.activeDuelRoom.count || 5);
+    }
+  }
+
+  renderDuelQuestionPeersSection(q) {
+    const card = document.getElementById("duelQuestionPeersCard");
+    const listEl = document.getElementById("duelQuestionPeersList");
+    if (!card || !listEl) return;
+
+    const room = this.activeDuelRoom;
+    const isRoomQuestion = room && q && (room.questionIds || []).some((id) => String(id) === String(q.id));
+    const userAnswered = q && !!this.userAnswers[q.id];
+    if (!isRoomQuestion || !userAnswered) {
+      card.classList.add("hidden");
+      return;
+    }
+
+    card.classList.remove("hidden");
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const others = (room.participants || []).filter((p) => p.uid !== myUid);
+
+    if (others.length === 0) {
+      listEl.innerHTML = `<div class="text-violet-700/80 dark:text-violet-300/80 font-medium">Henüz odada başka katılımcı yok. Oda kodu: <strong class="font-mono">${this.escapeHtml(room.roomCode)}</strong></div>`;
+      return;
+    }
+
+    listEl.innerHTML = others.map((p) => {
+      const pk = p.picks?.[String(q.id)];
+      let pickHtml = `<span class="text-gray-500 dark:text-gray-400 font-semibold">Henüz bu soruyu çözmedi</span>`;
+      if (pk && pk.selected) {
+        pickHtml = pk.isCorrect
+          ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-black">${this.escapeHtml(pk.selected)} Şıkkı (Doğru)</span>`
+          : `<span class="px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-black">${this.escapeHtml(pk.selected)} Şıkkı (Yanlış)</span>`;
+      } else if (p.status === "finished") {
+        pickHtml = `<span class="text-indigo-600 dark:text-indigo-300 font-bold">Odayı Tamamladı (${p.correct}/${p.total})</span>`;
+      }
+      return `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-gray-800 border border-violet-200/70 dark:border-violet-800/60">
+          <span class="font-bold text-gray-900 dark:text-white truncate">${this.escapeHtml(p.name)}</span>
+          <span class="shrink-0">${pickHtml}</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async refreshDuelRoomState() {
+    if (!this.activeDuelRoom?.roomCode) return;
+    const remote = await window.questionStatsService?.fetchDuelRoom?.(this.activeDuelRoom.roomCode);
+    if (remote) {
+      this._mergeRemoteDuelRoom(remote);
+      window.ydsAdService?.showWebMockToast("Oda skorları güncellendi!");
+    } else {
+      this._renderDuelParticipantsUI();
+    }
+  }
+
+  _renderDuelParticipantsUI() {
+    const room = this.activeDuelRoom;
+    if (!room) return;
+    const codeEl = document.getElementById("duelLobbyCodeText");
+    const metaEl = document.getElementById("duelLobbyMetaText");
+    const listEl = document.getElementById("duelLobbyParticipantsList");
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const catLabel = room.category === "all" ? "Karışık Konular" : room.category;
+
+    if (codeEl) codeEl.textContent = room.roomCode;
+    if (metaEl) metaEl.textContent = `${room.count} Soru • ${catLabel}`;
+
+    if (listEl) {
+      const participants = room.participants || [];
+      if (participants.length === 0) {
+        listEl.innerHTML = `<div class="text-gray-400">Katılımcı bekleniyor...</div>`;
+      } else {
+        listEl.innerHTML = participants.map((p) => {
+          const isMe = p.uid === myUid;
+          const statusLabel = p.status === "finished"
+            ? `Bitirdi (${p.correct}/${p.total} • ${p.elapsedSec}sn)`
+            : p.status === "solving"
+              ? `Çözüyor (${p.answered}/${p.total})`
+              : "Odada Hazır";
+          const dotCls = p.status === "finished" ? "bg-emerald-500" : (p.status === "solving" ? "bg-amber-500" : "bg-indigo-500");
+          return `
+            <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-gray-800 border ${isMe ? 'border-violet-300 dark:border-violet-700' : 'border-gray-200 dark:border-gray-700'}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full flex-shrink-0 ${dotCls}"></span>
+                <span class="font-black text-gray-900 dark:text-white truncate">${this.escapeHtml(p.name)}${isMe ? ' (Sen)' : ''}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${this.escapeHtml(p.exam || 'YDS')}</span>
+              </div>
+              <span class="text-[11px] font-bold text-gray-600 dark:text-gray-300 shrink-0">${statusLabel}</span>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+  }
+
+  _updateDuelBannerPeersText() {
+    const el = document.getElementById("duelBannerPeersText");
+    if (!el || !this.activeDuelRoom) return;
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const others = (this.activeDuelRoom.participants || []).filter((p) => p.uid !== myUid);
+    if (others.length === 0) {
+      el.textContent = "Oda kodu aktif • Arkadaşın kodu girince canlı ilerlemesi burada görünür.";
+      return;
+    }
+    const summary = others.slice(0, 2).map((p) =>
+      p.status === "finished"
+        ? `${p.name}: ${p.correct}/${p.total} (${p.elapsedSec}sn)`
+        : `${p.name}: ${p.answered}/${p.total}`
+    ).join(" • ");
+    el.textContent = `Odada ${others.length + 1} kişi • ${summary}`;
+  }
+
+  _stopDuelBannerTimer() {
+    if (this._duelBannerTimer) {
+      clearInterval(this._duelBannerTimer);
+      this._duelBannerTimer = null;
+    }
+  }
+
+  _startDuelBannerTimer() {
+    this._stopDuelBannerTimer();
+    const tick = () => {
+      const el = document.getElementById("duelBannerTimerText");
+      if (!el || !this.duelStartTime) return;
+      const sec = Math.max(0, Math.floor((Date.now() - this.duelStartTime) / 1000));
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      el.textContent = `${m}:${s}`;
+    };
+    tick();
+    this._duelBannerTimer = setInterval(tick, 1000);
+  }
+
+  beginActiveDuelQuestions() {
+    const room = this.activeDuelRoom;
+    if (!room || !Array.isArray(room.questions) || room.questions.length === 0) return;
+
+    this.closeDuelModal();
+    this.cleanupSpecialQuestionModes();
+    if (this.isExamMode) {
+      this.stopExamSmartTimer();
+      this.isExamMode = false;
+      document.getElementById("examModeBanner")?.classList.add("hidden");
+    }
+
+    const selected = room.questions;
+    this.duelBackupAnswers = {};
+    selected.forEach((q) => {
+      if (this.practiceAnswers[q.id]) {
+        this.duelBackupAnswers[q.id] = this.practiceAnswers[q.id];
+        delete this.practiceAnswers[q.id];
+      }
+    });
+
+    this.isPracticeMode = true;
+    this.isDuelMode = true;
+    this.duelAnswers = {};
+    this.duelStartTime = Date.now();
+    this.duelMeta = { roomCode: room.roomCode, count: selected.length, category: room.category };
+    this.activePool = selected;
+    this.filteredQuestions = selected;
+    this.currentIndex = 0;
+
+    this.showQuestionView("practice");
+    this.setSpecialFocusedQuestionChrome(true);
+
+    const codeBannerEl = document.getElementById("duelBannerCodeText");
+    if (codeBannerEl) codeBannerEl.textContent = room.roomCode;
+    document.getElementById("duelModeBanner")?.classList.remove("hidden");
+    this._startDuelBannerTimer();
+    this._subscribeToActiveDuelRoom(room.roomCode);
+    this._startDuelRoomPolling(room.roomCode);
+
+    const badge = document.getElementById("questionViewModeBadge");
+    if (badge) {
+      badge.textContent = `Ortak Çözüm Odası • #${room.roomCode}`;
+      badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300";
+    }
+
+    this._syncDuelProgressToRoom(false);
+    this._updateDuelBannerPeersText();
+    this.updateStats();
+    this.renderQuestion();
+    this.renderQuestionGrid();
+  }
+
+  _syncDuelProgressToRoom(isFinished = false) {
+    const room = this.activeDuelRoom;
+    if (!room) return;
+    const answers = Object.values(this.duelAnswers || {});
+    const answered = answers.length;
+    const correct = answers.filter((a) => a.isCorrect).length;
+    const wrong = Math.max(0, answered - correct);
+    const elapsedSec = Math.max(1, Math.round((Date.now() - (this.duelStartTime || Date.now())) / 1000));
+    const status = isFinished ? "finished" : "solving";
+    const me = this._buildLocalParticipantSnapshot(status, answered, correct, wrong, elapsedSec);
+
+    const myUid = me.uid;
+    const idx = (room.participants || []).findIndex((p) => p.uid === myUid);
+    if (idx >= 0) room.participants[idx] = { ...room.participants[idx], ...me };
+    else room.participants.push(me);
+
+    this._updateDuelBannerPeersText();
+    window.questionStatsService?.createOrJoinDuelRoom?.(room.roomCode, null, me).catch(() => {});
+  }
+
+  copyActiveDuelCode() {
+    const code = this.activeDuelRoom?.roomCode || this.duelMeta?.roomCode || "";
+    if (!code) return;
+    try {
+      navigator.clipboard?.writeText?.(code).catch(() => {});
+    } catch (_) {}
+    const btn = document.getElementById("duelCopyCodeBtn");
+    if (btn) {
+      const span = btn.querySelector("span") || btn;
+      const old = span.textContent;
+      span.textContent = "Kopyalandı!";
+      setTimeout(() => { span.textContent = old; }, 1600);
+    }
+    window.ydsAdService?.showWebMockToast(`Oda Kodu kopyalandı: ${code}`);
+  }
+
+  shareActiveDuelInvite() {
+    const room = this.activeDuelRoom;
+    const code = room?.roomCode || this.duelMeta?.roomCode || "";
+    if (!code) return;
+    const catLabel = room?.category && room.category !== "all" ? room.category : "Karışık";
+    const text = `ExamGo'da benimle aynı ${room?.count || 5} (${catLabel}) İngilizce sorusunu çöz! Oda Kodu: ${code}\nUygulamada "Çalış > Oda Kur / Oda Kodu Gir" bölümüne ${code} yaz veya bağlantıya dokun:\nhttps://eneskonur.github.io/indir?room=${code}`;
+    window.examgoGrowth?.shareResultCard?.({
+      badge: "ORTAK ÇÖZÜM ODASI DAVETİ",
+      title: `Oda Kodu: ${code}`,
+      bigMetric: `${room?.count || 5} Soru`,
+      subMetric: `${catLabel} • Arkadaşla Canlı Yarış`,
+      stats: [
+        { label: "ODA KODU", value: code },
+        { label: "SORU", value: `${room?.count || 5}` },
+        { label: "KONU", value: catLabel }
+      ],
+      shareText: text
+    });
+  }
+
+  _renderDuelScoreboardUI(myCorrect, mySec, total) {
+    const room = this.activeDuelRoom;
+    if (!room) return;
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const participants = [...(room.participants || [])];
+    participants.sort((a, b) => {
+      const aDone = a.status === "finished" ? 1 : 0;
+      const bDone = b.status === "finished" ? 1 : 0;
+      if (aDone !== bDone) return bDone - aDone;
+      if (a.correct !== b.correct) return b.correct - a.correct;
+      return (a.elapsedSec || 9999) - (b.elapsedSec || 9999);
+    });
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    setTxt("duelResultRoomCode", room.roomCode);
+
+    const othersFinished = participants.filter((p) => p.uid !== myUid && p.status === "finished");
+    let headline = `Odayı Tamamladın: ${myCorrect} / ${total}`;
+    if (othersFinished.length > 0) {
+      const top = participants[0];
+      headline = top.uid === myUid
+        ? `Oda Liderisin! (${myCorrect}/${total} • ${mySec} sn)`
+        : `Lider: ${top.name} (${top.correct}/${total}) • Sen: ${myCorrect}/${total}`;
+    } else if (participants.length > 1) {
+      headline = `Tamamladın (${myCorrect}/${total}) • Arkadaşın çözüyor`;
+    } else {
+      headline = `${myCorrect} / ${total} Doğru (${mySec} sn) • Kodu Arkadaşına Gönder!`;
+    }
+
+    setTxt("duelResultHeadline", headline);
+    setTxt("duelResultSubtext", `Skorun: ${myCorrect}/${total} Doğru • Süre: ${mySec} sn • +35 XP`);
+
+    const listEl = document.getElementById("duelScoreboardList");
+    if (listEl) {
+      listEl.innerHTML = participants.map((p, idx) => {
+        const isMe = p.uid === myUid;
+        const medal = `#${idx + 1}`;
+        const detail = p.status === "finished"
+          ? `${p.correct}/${p.total} Doğru • ${p.elapsedSec} sn`
+          : (p.status === "solving" ? `Çözüyor (${p.answered}/${p.total})` : "Lobide Bekliyor");
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-gray-800 border ${isMe ? 'border-violet-400 dark:border-violet-600 ring-1 ring-violet-300/40' : 'border-gray-200 dark:border-gray-700'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-black w-5 text-center">${medal}</span>
+              <span class="font-black text-gray-900 dark:text-white truncate">${this.escapeHtml(p.name)}${isMe ? ' (Sen)' : ''}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${this.escapeHtml(p.exam || 'YDS')}</span>
+            </div>
+            <span class="font-extrabold ${p.status === 'finished' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600'} shrink-0">${detail}</span>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  finishDuelMode() {
+    if (!this.isDuelMode) return;
+    this._stopDuelBannerTimer();
+    const total = this.filteredQuestions?.length || this.activeDuelRoom?.count || 5;
+    const correct = Object.values(this.duelAnswers || {}).filter((a) => a.isCorrect).length;
+    const sec = Math.max(2, Math.round((Date.now() - (this.duelStartTime || Date.now())) / 1000));
+    const roomCode = this.activeDuelRoom?.roomCode || this.duelMeta?.roomCode || "ROOM";
+
+    this._syncDuelProgressToRoom(true);
+    this.isDuelMode = false;
+    this.addXp(35, "duel_completed");
+    window.examgoAnalytics?.logEvent("duel_completed", { room_code: roomCode, correct, total, sec });
+
+    this._saveRecentDuelRoom({
+      roomCode,
+      count: total,
+      category: this.activeDuelRoom?.category || "all",
+      myScoreText: `${correct}/${total}`
+    });
+
+    this.lastDuelResult = { roomCode, correct, total, sec };
+    this._renderDuelScoreboardUI(correct, sec, total);
+    this.openDuelModal("scoreboard");
+    this.refreshDuelRoomState();
+  }
+
+  shareDuelScorecard() {
+    const d = this.lastDuelResult || {};
+    const roomCode = d.roomCode || this.activeDuelRoom?.roomCode || "";
+    const correct = d.correct ?? 0;
+    const total = d.total ?? 5;
+    const sec = d.sec ?? 0;
+    window.examgoGrowth?.shareResultCard?.({
+      badge: "ORTAK ÇÖZÜM & DÜELLO",
+      title: `Oda Kodu: ${roomCode}`,
+      bigMetric: `${correct} / ${total}`,
+      subMetric: `Süre: ${sec} sn • Aynı sorularda beni geçebilir misin?`,
+      stats: [
+        { label: "DOĞRU", value: `${correct}/${total}` },
+        { label: "SÜRE", value: `${sec} sn` },
+        { label: "ODA KODU", value: roomCode }
+      ],
+      shareText: `ExamGo ortak çözüm odasında (${roomCode}) ${correct}/${total} (${sec} sn) yaptım! Aynı soruları çözüp skorumu geçebilir misin?\nOda Kodu: ${roomCode}\nhttps://eneskonur.github.io/indir?room=${roomCode}`
+    });
+  }
+
+  quickAddAuthenticWord(btnEl) {
+    if (!btnEl) return;
+    const word = btnEl.getAttribute("data-auth-word") || "";
+    const tr = btnEl.getAttribute("data-auth-tr") || "";
+    if (!word) return;
+    this.toggleLearningPool(word, tr, "");
+    this.updateLearningPoolBadge();
+    btnEl.textContent = "Eklendi";
+  }
+
+  // --- Puan Dönüştürücü & Haftalık Lig & Çıkmış Soru Dinamik Analizi ---
+  updateScoreConverterUI() {
+    const srcEl = document.getElementById("scoreConvSourceType");
+    const inpEl = document.getElementById("scoreConvInput");
+    const gridEl = document.getElementById("scoreConvOutputGrid");
+    if (!srcEl || !inpEl || !gridEl || !window.examProfileManager) return;
+
+    const res = window.examProfileManager.convertScore(srcEl.value, inpEl.value);
+    if (!res) return;
+
+    const cards = [
+      { label: "YDS", val: res.yds },
+      { label: "YÖKDİL", val: res.yokdil },
+      { label: "YDT Net", val: `${res.ydtNet}/80` },
+      { label: "IELTS", val: res.ielts.toFixed(1) },
+      { label: "TOEFL iBT", val: res.toefl },
+      { label: "PTE / CEFR", val: `${res.pte} (${res.cefr.split(' ')[0]})` }
+    ];
+    gridEl.innerHTML = cards.map((c) => `
+      <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-gray-700/60 border border-gray-200/70 dark:border-gray-600">
+        <span class="text-[10px] font-bold text-gray-400 block">${c.label}</span>
+        <span class="text-sm font-black text-indigo-600 dark:text-indigo-300">${c.val}</span>
+      </div>
+    `).join("");
+  }
+
+  async loadAndRenderWeeklyLeague(force = false) {
+    const listEl = document.getElementById("weeklyLeagueList");
+    if (!listEl) return;
+
+    const xpData = this.loadXpData();
+    const myUid = window.questionStatsService?.getLocalLeagueUid?.() || "me";
+    const profile = window.examProfileManager?.getSelectedProfile?.() || { shortName: "YDS" };
+    let entries = await window.questionStatsService?.fetchWeeklyLeague?.(force);
+
+    if (!entries || entries.length === 0) {
+      entries = [
+        { uid: "bot_1", name: "Zeynep K.", exam: "YÖKDİL Sağlık", xp: 420 },
+        { uid: "bot_2", name: "Emre Y.", exam: "YDS", xp: 310 },
+        { uid: "bot_3", name: "Selin A.", exam: "YDT", xp: 240 }
+      ];
+    }
+
+    // Kendi kaydımızı güncel XP ile yerleştir
+    const filtered = entries.filter((e) => e.uid !== myUid);
+    filtered.push({
+      uid: myUid,
+      name: `${this.userName || "Sen"} (Sen)`,
+      exam: profile.shortName,
+      xp: xpData.weeklyXp
+    });
+    filtered.sort((a, b) => b.xp - a.xp);
+
+    listEl.innerHTML = filtered.slice(0, 10).map((e, idx) => {
+      const isMe = e.uid === myUid;
+      const medal = `#${idx + 1}`;
+      const cls = isMe
+        ? "bg-indigo-50 dark:bg-indigo-950/70 border-indigo-300 dark:border-indigo-700 font-black"
+        : "bg-slate-50 dark:bg-gray-700/40 border-gray-200/70 dark:border-gray-700";
+      return `
+        <div class="flex items-center justify-between p-2.5 rounded-xl border ${cls}">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 text-center font-black">${medal}</span>
+            <span class="truncate text-gray-900 dark:text-white">${this.escapeHtml(e.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/80 dark:bg-gray-800 text-indigo-600 dark:text-indigo-300 shrink-0">${this.escapeHtml(e.exam)}</span>
+          </div>
+          <span class="font-black text-amber-600 dark:text-amber-400 shrink-0">${e.xp} XP</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  generateDynamicAuthenticAnalysis(q) {
+    if (!q) return "";
+    const dict = window.BUILTIN_DICTIONARY || {};
+    const combinedText = `${q.passage || ""} ${q.questionText || ""} ${q.options ? Object.values(q.options).join(" ") : ""}`;
+
+    // 1. Şıklarda ve metinde geçen önemli sözcükleri çıkar (orijinal veriyi değiştirmeden)
+    const foundWords = [];
+    const seen = new Set();
+    if (q.options) {
+      Object.entries(q.options).forEach(([k, opt]) => {
+        const clean = String(opt || "").toLowerCase().replace(/[^a-z\s]/g, "").trim();
+        const tokens = clean.split(/\s+/);
+        for (const t of [clean, ...tokens]) {
+          if (t.length >= 4 && dict[t] && !seen.has(t) && foundWords.length < 6) {
+            seen.add(t);
+            foundWords.push({ word: t, tr: dict[t].tr, opt: k });
+          }
+        }
+      });
+    }
+    const stemTokens = combinedText.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/);
+    for (const t of stemTokens) {
+      if (t.length >= 5 && dict[t] && !seen.has(t) && foundWords.length < 8) {
+        seen.add(t);
+        foundWords.push({ word: t, tr: dict[t].tr, opt: null });
+      }
+    }
+
+    // 2. Bağlaç / Kamp yapısı eşleşmesi
+    const lowerCombined = combinedText.toLowerCase();
+    const campMatches = (this.getGrammarCampData ? this.getGrammarCampData() : [])
+      .filter((item) => item && item.searchKw && lowerCombined.includes(String(item.searchKw).toLowerCase()))
+      .slice(0, 2);
+
+    const strategyByCat = {
+      "Kelime Bilgisi": "Boşluktan önce/sonra gelen fiil-edat uyumu ve cümlenin olumlu/olumsuz tonu doğru şıkkı ele verir.",
+      "Dilbilgisi": "Zaman uyumu, edilgen/etken çatı ve bağlaçların (+cümle / +isim öbeği) yapısını kontrol edin.",
+      "Cloze Test": "Boşluğun bağlı olduğu cümle ile önceki/sonraki cümle arasındaki anlam akışına odaklanın.",
+      "Ceviri": "Önce ana cümle yüklemini ve özneyi eşleştirip yanlış zaman/kip taşıyan şıkları eleyin.",
+      "Okuma Anlama": "Soru kökündeki anahtar ifadeyi parçada bulup çıkarım sınırını aşmayan şıkkı seçin."
+    };
+
+    const tipText = strategyByCat[q.category] || "Cümledeki zıtlık/neden-sonuç ipuçlarını işaretleyerek şık eleyin.";
+
+    return `
+      <div class="pt-2 space-y-2.5 text-xs">
+        <div class="p-3 rounded-xl bg-white/80 dark:bg-gray-800/80 border border-indigo-200/70 dark:border-indigo-800/60">
+          <span class="font-black text-indigo-700 dark:text-indigo-300 block mb-0.5">Hızlı Çözüm Stratejisi (${this.escapeHtml(q.category || 'ÖSYM')})</span>
+          <p class="text-gray-700 dark:text-gray-200 leading-relaxed">${tipText}</p>
+        </div>
+        ${campMatches.length > 0 ? `
+          <div class="p-3 rounded-xl bg-purple-50/80 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/60 space-y-1">
+            <span class="font-black text-purple-800 dark:text-purple-300 block">Soruda Geçen Kritik Yapı</span>
+            ${campMatches.map((m) => `<p class="text-gray-700 dark:text-gray-200"><strong>${this.escapeHtml(m.title)}</strong> (${this.escapeHtml(m.meaning)}) — ${this.escapeHtml(m.rule)}</p>`).join("")}
+          </div>
+        ` : ""}
+        ${foundWords.length > 0 ? `
+          <div class="space-y-1.5">
+            <span class="font-black text-gray-800 dark:text-gray-200 block">Sorudaki Önemli Kelimeler (Havuza Ekle)</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${foundWords.map((w) => `
+                <div class="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                  <span class="truncate pr-2"><strong class="text-indigo-600 dark:text-indigo-400 capitalize">${this.escapeHtml(w.word)}</strong>: ${this.escapeHtml(w.tr)}</span>
+                  <button type="button" data-auth-word="${this.escapeHtml(w.word)}" data-auth-tr="${this.escapeHtml(w.tr)}" onclick="ydsApp.quickAddAuthenticWord(this)" class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold shrink-0">+ Ekle</button>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
   }
 }
 

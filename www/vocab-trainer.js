@@ -9,6 +9,16 @@ class VocabTrainer {
     this.currentCard = null;
     this.isAnimating = false;
     this.swipeThreshold = 75;
+    this.activeDeckKey = 'all';
+    this.SRS_STORAGE_KEY = 'examgo_vocab_srs';
+    this.SRS_INTERVALS_MS = {
+      1: 12 * 60 * 60 * 1000,       // 12 saat
+      2: 2 * 24 * 60 * 60 * 1000,   // 2 gün
+      3: 5 * 24 * 60 * 60 * 1000,   // 5 gün
+      4: 12 * 24 * 60 * 60 * 1000,  // 12 gün
+      5: 30 * 24 * 60 * 60 * 1000   // 30 gün (Usta)
+    };
+    this.srsMap = {};
 
     this.init();
   }
@@ -23,7 +33,40 @@ class VocabTrainer {
       console.error('Error loading learned vocab:', e);
     }
 
+    this.loadSRSData();
     this.loadVocabList();
+  }
+
+  loadSRSData() {
+    try {
+      const raw = localStorage.getItem(this.SRS_STORAGE_KEY);
+      this.srsMap = raw ? (JSON.parse(raw) || {}) : {};
+    } catch {
+      this.srsMap = {};
+    }
+
+    // Mevcut learned_vocab verisini kayıpsız olarak Kutu 4'e migrate et
+    let migrated = false;
+    const now = Date.now();
+    this.learnedVocab.forEach((word) => {
+      const key = String(word || '').toLowerCase();
+      if (key && !this.srsMap[key]) {
+        this.srsMap[key] = {
+          box: 4,
+          nextReview: now + this.SRS_INTERVALS_MS[4],
+          lastSeen: now,
+          wrongCount: 0
+        };
+        migrated = true;
+      }
+    });
+    if (migrated) this.saveSRSData();
+  }
+
+  saveSRSData() {
+    try {
+      localStorage.setItem(this.SRS_STORAGE_KEY, JSON.stringify(this.srsMap || {}));
+    } catch (e) {}
   }
 
   loadVocabList() {
@@ -40,18 +83,102 @@ class VocabTrainer {
     }
   }
 
-  prepareQueue() {
+  getVocabItemTags(item) {
+    if (!item) return ['all'];
+    if (Array.isArray(item._domainTags)) return item._domainTags;
+    if (window.examProfileManager && typeof window.examProfileManager.classifyDomainTags === 'function') {
+      item._domainTags = window.examProfileManager.classifyDomainTags(item.word, item.tr, item.freq || 0);
+    } else {
+      item._domainTags = ['ydt', 'academic_c1'];
+    }
+    return item._domainTags;
+  }
+
+  getSRSStats() {
+    const now = Date.now();
+    const counts = { due: 0, box1: 0, box2: 0, box3: 0, box4: 0, box5: 0 };
+    Object.values(this.srsMap || {}).forEach((entry) => {
+      if (!entry || !entry.box) return;
+      const b = Math.max(1, Math.min(5, Number(entry.box) || 1));
+      counts[`box${b}`] = (counts[`box${b}`] || 0) + 1;
+      if ((entry.nextReview || 0) <= now) {
+        counts.due++;
+      }
+    });
+    return counts;
+  }
+
+  updateSRSStatsUI() {
+    const s = this.getSRSStats();
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+    setTxt('srsDueCountText', s.due);
+    setTxt('srsBox1Count', s.box1);
+    setTxt('srsBox2Count', s.box2);
+    setTxt('srsBox3Count', s.box3);
+    setTxt('srsBox4Count', s.box4);
+    setTxt('srsBox5Count', s.box5);
+
+    const badge = document.getElementById('bottomTabSrsBadge');
+    if (badge) {
+      if (s.due > 0) {
+        badge.textContent = s.due > 99 ? '99+' : String(s.due);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+  }
+
+  prepareQueue(deckKey = this.activeDeckKey || 'all') {
     if (!this.vocabList || this.vocabList.length === 0) {
       if (typeof VOCAB_LIST !== 'undefined' && Array.isArray(VOCAB_LIST)) {
         this.vocabList = VOCAB_LIST;
       }
     }
+    this.activeDeckKey = deckKey || 'all';
+    const now = Date.now();
+    const list = this.vocabList || [];
 
-    this.unlearnedQueue = (this.vocabList || [])
-      .filter(v => !this.learnedVocab.has(v.word))
-      .sort(() => Math.random() - 0.5);
+    if (this.activeDeckKey === 'srs_due') {
+      const dueItems = list.filter((v) => {
+        const entry = this.srsMap[String(v.word || '').toLowerCase()];
+        return entry && (entry.nextReview || 0) <= now;
+      });
+      if (dueItems.length > 0) {
+        this.unlearnedQueue = dueItems.sort((a, b) => {
+          const ea = this.srsMap[a.word.toLowerCase()]?.nextReview || 0;
+          const eb = this.srsMap[b.word.toLowerCase()]?.nextReview || 0;
+          return ea - eb;
+        });
+      } else {
+        // Tekrarı gelen yoksa yeni öğrenilecek en sık kelimelerden 15 adet sun
+        this.unlearnedQueue = list
+          .filter((v) => !this.learnedVocab.has(v.word))
+          .slice(0, 15)
+          .sort(() => Math.random() - 0.5);
+      }
+      this.updateStats();
+      this.updateSRSStatsUI();
+      return;
+    }
 
+    let targetDomain = this.activeDeckKey;
+    if (targetDomain === 'recommended') {
+      const profile = window.examProfileManager?.getSelectedProfile();
+      targetDomain = profile?.domain && profile.domain !== 'all' ? profile.domain : 'all';
+    }
+
+    let pool = list.filter((v) => !this.learnedVocab.has(v.word));
+    if (targetDomain && targetDomain !== 'all') {
+      const domainFiltered = pool.filter((v) => this.getVocabItemTags(v).includes(targetDomain));
+      if (domainFiltered.length >= 10) {
+        pool = domainFiltered;
+      }
+    }
+
+    this.unlearnedQueue = pool.sort(() => Math.random() - 0.5);
     this.updateStats();
+    this.updateSRSStatsUI();
   }
 
   updateStats() {
@@ -65,19 +192,18 @@ class VocabTrainer {
     }
   }
 
-  start() {
+  start(deckKey = 'recommended') {
     window.ydsAdService?.resetVocabSession();
+    this._returnTab = window.ydsApp?.currentMainTab || 'vocab';
     this.loadVocabList();
+    this.prepareQueue(deckKey);
 
-    const homeView = document.getElementById('homeView');
-    const reportView = document.getElementById('reportView');
-    const questionView = document.getElementById('questionView');
+    ['homeView', 'studyHubView', 'vocabHubView', 'searchHubView', 'reportView', 'questionView'].forEach((id) => {
+      document.getElementById(id)?.classList.add('hidden');
+    });
     const vocabView = document.getElementById('vocabTrainingView');
-
-    if (homeView) homeView.classList.add('hidden');
-    if (reportView) reportView.classList.add('hidden');
-    if (questionView) questionView.classList.add('hidden');
     if (vocabView) vocabView.classList.remove('hidden');
+    document.getElementById('bottomTabBar')?.classList.add('hidden');
 
     if (window.ydsApp) {
       window.ydsApp.currentView = 'vocab';
@@ -112,7 +238,11 @@ class VocabTrainer {
     const vocabView = document.getElementById('vocabTrainingView');
     if (vocabView) vocabView.classList.add('hidden');
 
-    if (window.ydsApp && typeof window.ydsApp.showHomeView === 'function') {
+    if (window.ydsApp && typeof window.ydsApp.switchMainTab === 'function') {
+      const targetTab = (this._returnTab && this._returnTab !== 'profile') ? this._returnTab : 'vocab';
+      window.ydsApp.switchMainTab(targetTab, true);
+      window.ydsAdService?.showBanner();
+    } else if (window.ydsApp && typeof window.ydsApp.showHomeView === 'function') {
       window.ydsApp.showHomeView();
     } else {
       const homeView = document.getElementById('homeView');
@@ -145,16 +275,29 @@ class VocabTrainer {
     this.currentCard = null;
 
     if (this.unlearnedQueue.length === 0) {
+      const isSrsMode = this.activeDeckKey === 'srs_due';
+      const titleMsg = isSrsMode ? 'Bugünkü Tekrarlar Tamamlandı!' : 'Bu Paketteki Kelimeleri Bitirdin!';
+      const descMsg = isSrsMode
+        ? 'Harika iş! Tekrar zamanı gelen tüm kelimeleri gözden geçirdin. İstersen yeni kelimelerle devam edebilirsin.'
+        : 'Seçili paketteki kelimeleri başarıyla tamamladın. Kelime merkezine dönebilir veya başka bir paket seçebilirsin.';
       this.container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-full text-center p-6 bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-indigo-100 dark:border-gray-700">
-          <div class="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center mb-3 shadow-inner text-emerald-600 dark:text-emerald-400">
-            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+        <div class="flex flex-col items-center justify-center h-full text-center p-6 bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-indigo-100 dark:border-gray-700 space-y-3">
+          <div class="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shadow-inner text-emerald-600 dark:text-emerald-400">
+            <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
           </div>
-          <h3 class="text-2xl font-black text-gray-900 dark:text-white mb-1">Tebrikler!</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Tüm kelimeleri başarıyla öğrendiniz.</p>
-          <button onclick="window.vocabTrainer.resetLearnedVocab()" class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-2xl font-black text-sm shadow-lg shadow-indigo-500/25 active:scale-95 transition">
-            Sıfırla ve Yeniden Başla
-          </button>
+          <h3 class="text-xl font-black text-gray-900 dark:text-white">${titleMsg}</h3>
+          <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-xs">${descMsg}</p>
+          <div class="w-full max-w-xs space-y-2 pt-2">
+            <button type="button" onclick="window.vocabTrainer.start('recommended')" class="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-black text-xs sm:text-sm shadow-md active:scale-95 transition">
+              Yeni Kelime Paketi Çalış
+            </button>
+            <button type="button" onclick="window.vocabTrainer.exit()" class="w-full py-2.5 px-4 bg-slate-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-2xl font-bold text-xs transition">
+              Kelime Merkezine Dön
+            </button>
+            <button type="button" onclick="window.vocabTrainer.resetLearnedVocab()" class="text-[11px] font-bold text-gray-400 hover:text-rose-500 pt-1 inline-block">
+              Öğrenilenleri Sıfırla
+            </button>
+          </div>
         </div>
       `;
       return;
@@ -166,6 +309,8 @@ class VocabTrainer {
     cardsToRender.forEach((item, idx) => {
       const isTop = (idx === cardsToRender.length - 1);
       const qCount = this.getWordOccurrenceCount(item.word);
+      const srsEntry = this.srsMap?.[String(item.word || '').toLowerCase()];
+      const srsBox = srsEntry?.box ? Math.max(1, Math.min(5, Number(srsEntry.box))) : 1;
       const cardEl = document.createElement('div');
       cardEl.className = 'vocab-card';
       cardEl.dataset.word = item.word;
@@ -180,7 +325,7 @@ class VocabTrainer {
           <div class="flex items-center justify-between w-full z-10 pointer-events-auto">
             <div class="flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 text-[11px] font-black shadow-2xs">
               <svg class="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.527.82-1.124 1.956-1.528 3.013a22.25 22.25 0 00-1.148 4.288A4.978 4.978 0 006 12a5 5 0 0010 0c0-.82-.2-1.594-.555-2.278a22.348 22.348 0 00-1.6-3.84c-.392-.74-.82-1.47-1.45-2.329zm-3.82 8.64a3 3 0 015.425 0c.26.474.4.998.4 1.54 0 1.657-1.343 3-3 3s-3-1.343-3-3c0-.542.14-1.066.4-1.54z" clip-rule="evenodd"/></svg>
-              <span>YDS'de ${item.freq} Kez</span>
+              <span>Sınavlarda ${item.freq} Kez • Kutu ${srsBox}</span>
             </div>
             
             <button type="button" class="goToQuestionsBtn flex items-center space-x-1 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white text-[11px] font-extrabold shadow-sm shadow-indigo-500/30 transition transform active:scale-95" title="Kelimenin geçtiği sorulara git">
@@ -421,18 +566,40 @@ class VocabTrainer {
       if (wordObj) {
         this.learnedVocab.add(wordObj.word);
         this.saveLearnedVocab();
+        const key = String(wordObj.word || '').toLowerCase();
+        const prev = this.srsMap[key] || { box: 0, wrongCount: 0 };
+        const nextBox = Math.min(5, (prev.box || 0) + 1);
+        this.srsMap[key] = {
+          box: nextBox,
+          nextReview: Date.now() + (this.SRS_INTERVALS_MS[nextBox] || this.SRS_INTERVALS_MS[2]),
+          lastSeen: Date.now(),
+          wrongCount: prev.wrongCount || 0
+        };
+        this.saveSRSData();
       }
       window.ydsApp?.recordDailyActivity?.(1);
+      window.ydsApp?.recordQuestProgress?.('vocab', 1);
+      window.ydsApp?.addXp?.(5, 'vocab_swipe');
     } else {
       card.classList.add('swipe-left');
       const nopeEl = card.querySelector('.vocab-feedback.nope');
       if (nopeEl) nopeEl.style.opacity = 1;
       if (wordObj) {
+        const key = String(wordObj.word || '').toLowerCase();
+        const prev = this.srsMap[key] || { box: 1, wrongCount: 0 };
+        this.srsMap[key] = {
+          box: 1,
+          nextReview: Date.now() + 10 * 60 * 1000,
+          lastSeen: Date.now(),
+          wrongCount: (prev.wrongCount || 0) + 1
+        };
+        this.saveSRSData();
         this.unlearnedQueue.push(wordObj);
       }
     }
 
     this.updateStats();
+    this.updateSRSStatsUI();
     window.ydsAdService?.onVocabSwiped();
 
     setTimeout(() => {
@@ -530,7 +697,9 @@ class VocabTrainer {
   resetLearnedVocab() {
     if (confirm('Tüm kelime öğrenme geçmişini sıfırlamak istediğinize emin misiniz?')) {
       this.learnedVocab.clear();
+      this.srsMap = {};
       this.saveLearnedVocab();
+      this.saveSRSData();
       this.prepareQueue();
       this.renderCards();
       this.closeLearnedVocabModal();

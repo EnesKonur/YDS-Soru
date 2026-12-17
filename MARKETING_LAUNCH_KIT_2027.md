@@ -4,24 +4,24 @@ Bu doküman, **ExamGo (`v1.4.0` — Ömür Boyu Tek Seferlik `₺49,99` Pro)** u
 
 ---
 
-## 1. Mağaza ASO Metinleri (Güncel v1.4.0)
+## 1. Mağaza ASO Metinleri (Güncel v2.0.0)
 
 ### Apple App Store (`tr-TR`)
-* **Uygulama Adı *(27/30 kr)*:** `ExamGo: YDS YÖKDİL YDT 2027`
-* **Alt Başlık *(30/30 kr)*:** `Deneme, Kelime, Bağlaç ve Test`
-* **Anahtar Kelimeler *(96/100 kr)*:** `eyds,soru,bankası,hazırlık,çıkmış,sınav,çeviri,okuma,paragraf,gramer,edat,ingilizce,puan,hesapla`
+* **Uygulama Adı *(28/30 kr)*:** `ExamGo: YDS YÖKDİL YDT IELTS`
+* **Alt Başlık *(27/30 kr)*:** `Çıkmış Soru, Kelime, Deneme`
+* **Anahtar Kelimeler *(98/100 kr)*:** `yds,yökdil,ydt,ielts,toefl,tıpdil,hazırlık,çıkmış,soru,kelime,deneme,bağlaç,çeviri,okuma,ingilizce`
 * **Tanıtım Metni *(Güncelleme beklemeden yayına alınır)*:**
-  `2027 YÖKDİL & YDS'ye özel: 13 özgün 80 soruluk deneme, kelimeye göre soru arama, 5 dk Sprint ve 45+ bağlaç kampı. Abonelik yok!`
-* **Sürüm Notları (`v1.4.0`):**
-  `• 2027 ÖSYM Sınav Geri Sayımı (e-YDS, YÖKDİL/1, YDS/1, YDT)\n• Yeni ExamGo ikonu ve yenilenen Pro deneyimi (Abonelik yok, ömür boyu ₺49,99)\n• Tek tıkla arkadaş daveti ve linkli skor kartı paylaşımı\n• Türkçe uygulama dili ve performans iyileştirmeleri`
+  `v2.0.0: Her gün 1 Gerçek Çıkmış ÖSYM Sorusu + Son 7 Gün Arşivi, 7 İngilizce Sınav Profili, Leitner SRS Kelime, 60 Sn Match Rush ve Arkadaş Düellosu!`
+* **Sürüm Notları (`v2.0.0`):**
+  `• Her Gün 1 Gerçek Çıkmış ÖSYM Sorusu (1.200 çıkmış soru arşivi + otomatik kelime/bağlaç analizi + Son 7 Gün Arşivi)\n• Tüm İngilizce Dil Sınavları: YDS, e-YDS, YÖKDİL (Fen/Sağlık/Sosyal), YDT (Net Hesaplı), Hazırlık Atlama, TIPDİL ve IELTS/TOEFL\n• Yeni 5 Sekmeli Mobil Arayüz, Bugünün 3 Görevi, 2 Dk Seviye Testi ve Puan Eşdeğerlik Dönüştürücü\n• Leitner 5-Kutu Akıllı Kelime Tekrarı (SRS), 60 Sn Kelime Eşleştirme Oyunu & 5 Soruluk Arkadaş Düellosu\n• %100 Gerçek Çevrimdışı Çalışma (Yerel CSS & Sıfır Bağlantı Gereksinimi)`
 
 ### Google Play Store (`tr-TR`)
-* **Uygulama Adı *(27/30 kr)*:** `ExamGo: YDS YÖKDİL YDT 2027`
-* **Kısa Açıklama *(79/80 kr)*:** `13 Özgün YDS Denemesi, Kelime Arama, 5 Dk Sprint, Bağlaç Kampı ve 2027 Geri Sayım`
+* **Uygulama Adı *(28/30 kr)*:** `ExamGo: YDS YÖKDİL YDT IELTS`
+* **Kısa Açıklama *(79/80 kr)*:** `Her Gün Çıkmış ÖSYM Sorusu, 13 Deneme, Kelime Arama, SRS ve 60 Sn Oyun ile Çöz`
 * **Uzun Açıklama:**
-  > **2027 YDS, YÖKDİL ve YDT hazırlığında hızını ve netini tek uygulamada yükselt!**
+  > **YDS, YÖKDİL, YDT, TIPDİL, Hazırlık Atlama ve IELTS/TOEFL hazırlığında tek uygulama!**
   >
-  > ExamGo; **1.260+ özgün YDS formatında soru (13 tam 80 soruluk deneme + 227 alıştırma)**, **kelimeye göre anında soru filtreleme**, **tıkla-çevir akıllı sözlük**, **5 dakikalık Sprint modu**, **İnatçı Hata Eritme havuzu** ve **45+ bağlaç-edat kampı** ile sınava hazırlığı sistemli hale getirir.
+  > ExamGo v2.0.0; **Her Gün 1 Gerçek Çıkmış ÖSYM Sorusu (1.200 çıkmış soru arşivi)**, **1.267 çözümlü özgün soru (13 tam 80 soruluk deneme + 227 alıştırma)**, **kelimeye göre anında soru arama**, **Leitner 5-Kutu SRS kelime tekrarı**, **60 sn Match Rush oyunu** ve **5 soruluk Arkadaş Düellosu** ile tüm İngilizce sınav adaylarını tek çatıda toplar.
   >
   > **Rakiplerde Olmayan Katil Özellik:**
   > Aradığın herhangi bir kelimeyi (`although`, `despite`, `bring about`, `sustainable` vb.) yaz; o kelimenin geçtiği tüm gerçek formatlı soruları saniyeler içinde karşına getir ve tek dokunuşla Türkçe anlamını gör!

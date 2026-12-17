@@ -2,45 +2,21 @@
 <html lang="tr" class="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Examgo - YDS Soru Filtreleme & Sınav Platformu</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ExamGo - YDS, YÖKDİL, YDT, IELTS & Akademik İngilizce</title>
   <meta name="theme-color" content="#4f46e5">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Examgo">
+  <meta name="apple-mobile-web-app-title" content="ExamGo">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-192.png">
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-            },
-            gray: {
-              150: '#f1f5f9',
-              750: '#1e293b',
-              850: '#0f172a',
-            },
-            slate: {
-              850: '#0f172a',
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Yerel Derlenmiş Tailwind CSS (Tam Çevrimdışı) -->
+  <link rel="stylesheet" href="tailwind.bundle.css">
+  <!-- Opsiyonel Google Fonts (Bloklamasız, Offline Güvenli) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" media="print" onload="this.media='all'">
   <script>
     // FOUC önleyici erken tema yükleyici
     try {
@@ -54,8 +30,8 @@
       }
     } catch (_) {}
   </script>
-  <!-- PDF.js CDN -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- PDF.js CDN (Sadece PDF İçe Aktar kullanıldığında opsiyonel) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <link rel="stylesheet" href="style.css">
 
   <style>
@@ -103,10 +79,10 @@
           </div>
         </a>
 
-        <!-- Ana Menü Başlığı (Sadece Ana Menüde Gösterilir) -->
+        <!-- Ana Menü Başlığı (Sadece Sekme Ekranlarında Gösterilir) -->
         <div id="headerBrandTitle" class="flex flex-col">
-          <span class="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white leading-none">Examgo</span>
-          <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">YDS Hazırlık Platformu</span>
+          <span class="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white leading-none">ExamGo</span>
+          <span id="headerExamSubtitle" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">Dil Sınavları & Kelime Platformu</span>
         </div>
 
         <!-- Ana Menüye Dön Butonu (Soru Çözümü veya Rapor Ekranında Görünür) -->
@@ -157,7 +133,19 @@
 
       <!-- Sağ Aksiyon Butonları -->
       <div class="flex items-center space-x-1 sm:space-x-2 flex-shrink-0">
-        
+
+        <!-- Aktif Sınav Profili Seçici -->
+        <button
+          id="headerExamProfileBtn"
+          type="button"
+          onclick="ydsApp.openExamSwitcherModal()"
+          class="inline-flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 hover:bg-indigo-100 transition active:scale-95 flex-shrink-0"
+          title="Hedef Sınavını Değiştir"
+        >
+          <span id="headerExamProfileLabel">YDS</span>
+          <svg class="w-3 h-3 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+
         <!-- Reklamsız / Premium Hızlı Erişim Butonu -->
         <button
           id="headerPremiumBtn"
@@ -369,94 +357,143 @@
   <!-- Ana Çalışma Alanı -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-32">
 
-    <!-- ==================== 1. ANA MENÜ (HOME / DASHBOARD) ==================== -->
-    <div id="homeView" class="space-y-8 animate-in fade-in duration-300">
-      
-      <!-- Karşılama Kartı (Hero Greeting) -->
-      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 text-white p-6 sm:p-8 shadow-xl shadow-indigo-500/20 border border-indigo-400/30">
-        <!-- Arka plan süsleme ışığı -->
-        <div class="absolute -right-12 -bottom-12 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
-        <div class="absolute -left-12 -top-12 w-48 h-48 rounded-full bg-violet-400/20 blur-xl pointer-events-none"></div>
+    <!-- ==================== 1. BUGÜN SEKME EKRANI (HOME / TODAY) ==================== -->
+    <div id="homeView" class="space-y-5 animate-in fade-in duration-300">
 
-        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div class="space-y-2.5">
-            <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold tracking-wide uppercase text-indigo-100 border border-white/20">
-              <svg class="w-3.5 h-3.5 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              <span>YDS Hazırlık & Performans Platformu</span>
+      <!-- Katil Özellik: Ana Ekranda Hızlı Kelime & Soru Arama Kutusu -->
+      <div class="bg-white dark:bg-gray-800 rounded-3xl p-4 sm:p-5 border border-indigo-200/80 dark:border-indigo-800/60 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </span>
+            <div>
+              <h2 class="text-xs sm:text-sm font-black text-gray-900 dark:text-white leading-tight">Kelimeyi Yaz → Gerçek Sınav Sorusunda Gör</h2>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400">Anlamı, telaffuzu ve o kelimenin geçtiği çıkmış/özgün soruları anında getir</p>
             </div>
-            <div class="flex items-center space-x-3">
-              <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input
+              type="search"
+              id="homeQuickSearchInput"
+              dir="ltr"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Örn: although, mitigate, bring about, stem from..."
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); ydsApp.runQuickContextSearch(); }"
+              class="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-2xl bg-slate-100 dark:bg-gray-700/80 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-gray-900 text-gray-900 dark:text-white outline-none transition"
+            />
+            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+          <button type="button" onclick="ydsApp.runQuickContextSearch()" class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition active:scale-95 shrink-0">
+            Bul
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="text-gray-400 font-semibold mr-0.5">Popüler:</span>
+          <button type="button" onclick="ydsApp.quickSearchWord('although')" class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 transition">although</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('despite')" class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 transition">despite</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('bring about')" class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 transition">bring about</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('sustainable')" class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 transition">sustainable</button>
+        </div>
+      </div>
+
+      <!-- Karşılama & Kişisel Sınav Özeti (Kompakt Hero) -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 text-white p-5 sm:p-6 shadow-xl shadow-indigo-500/20 border border-indigo-400/30">
+        <div class="absolute -right-12 -bottom-12 w-56 h-56 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="homeExamProfileBadge" class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-extrabold tracking-wide uppercase text-indigo-100 border border-white/20">
+                YDS • Akademik &amp; Kamu
+              </span>
+              <span id="homeXpRankBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-200 text-[11px] font-black border border-amber-300/30">
+                <svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span id="homeXpRankText">Seviye 1 • 0 XP</span>
+              </span>
+            </div>
+            <div class="flex items-center space-x-2.5">
+              <h1 class="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
                 Merhaba, <span id="homeUserNameText" class="text-amber-300">Aday</span>
               </h1>
-              <button onclick="ydsApp.openNameModal()" class="text-xs bg-white/20 hover:bg-white/30 text-white p-1.5 rounded-lg transition" title="İsmini Değiştir">
+              <button onclick="ydsApp.openQuickProfileEdit()" class="text-xs bg-white/20 hover:bg-white/30 text-white p-1.5 rounded-lg transition" title="Profil &amp; Sınav Düzenle">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
               </button>
             </div>
-            <p class="text-xs sm:text-sm text-indigo-100/90 max-w-xl font-medium leading-relaxed">
-              Bugün YDS hedefine bir adım daha yaklaşmaya hazır mısın? İster 80 soruluk resmi deneme çöz, ister denemelerden bağımsız alıştırmalık sorularla hızlan.
+            <p id="homeHeroSubtitle" class="text-xs text-indigo-100/90 max-w-xl font-medium leading-relaxed">
+              Her gün 1 gerçek çıkmış ÖSYM sorusu + 3 kısa görevle hedef puanına istikrarlı ilerle.
             </p>
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button onclick="ydsApp.openAllNotesModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/30 transition active:scale-95 shadow-2xs">
-                <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                <span>Soru Notlarım</span>
-                <span id="homeNotesBadge" class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-black">0</span>
-              </button>
-              <button onclick="ydsApp.openLearningPoolModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-indigo-100 border border-white/15 transition active:scale-95 shadow-2xs">
-                <svg class="w-3.5 h-3.5 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
-                <span>Kelime Havuzum</span>
-              </button>
-            </div>
           </div>
 
-          <!-- Hızlı Başarı İstatistik Özeti -->
-          <div class="grid grid-cols-3 gap-2.5 bg-black/20 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl border border-white/10 text-center min-w-[280px]">
-            <div class="p-2">
-              <span id="homeKpiSolved" class="text-xl sm:text-2xl font-black text-white block">0</span>
-              <span class="text-[11px] font-semibold text-indigo-200">Çözülen Soru</span>
+          <div class="grid grid-cols-3 gap-2 bg-black/20 backdrop-blur-md p-3 rounded-2xl border border-white/10 text-center w-full md:w-auto md:min-w-[260px]">
+            <div class="p-1.5">
+              <span id="homeKpiSolved" class="text-lg sm:text-xl font-black text-white block">0</span>
+              <span class="text-[10px] font-semibold text-indigo-200">Çözülen</span>
             </div>
-            <div class="p-2 border-x border-white/10">
-              <span id="homeKpiAccuracy" class="text-xl sm:text-2xl font-black text-emerald-300 block">%0</span>
-              <span class="text-[11px] font-semibold text-indigo-200">Başarı Oranı</span>
+            <div class="p-1.5 border-x border-white/10">
+              <span id="homeKpiAccuracy" class="text-lg sm:text-xl font-black text-emerald-300 block">%0</span>
+              <span class="text-[10px] font-semibold text-indigo-200">Başarı</span>
             </div>
-            <div class="p-2">
-              <span id="homeKpiExams" class="text-xl sm:text-2xl font-black text-amber-300 block">0</span>
-              <span class="text-[11px] font-semibold text-indigo-200">Deneme</span>
+            <div class="p-1.5">
+              <span id="homeKpiExams" class="text-lg sm:text-xl font-black text-amber-300 block">0</span>
+              <span class="text-[10px] font-semibold text-indigo-200">Deneme</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Günlük Seri & Hedef + Kaldığın Yerden Devam Et Alanı -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        
-        <!-- Sol: Günlük Seri (Streak) ve Günlük Hedef Kartı (7 Kolon) -->
-        <div id="dailyStreakCard" class="lg:col-span-7 bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center space-x-3.5">
-              <div id="streakIconBox" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-md shadow-orange-500/25 flex-shrink-0">
-                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                  <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.527.82-1.124 1.956-1.528 3.013a22.25 22.25 0 00-1.148 4.288A4.978 4.978 0 006 12a5 5 0 0010 0c0-.82-.2-1.594-.555-2.278a22.348 22.348 0 00-1.6-3.84c-.392-.74-.82-1.47-1.45-2.329zm-3.82 8.64a3 3 0 015.425 0c.26.474.4.998.4 1.54 0 1.657-1.343 3-3 3s-3-1.343-3-3c0-.542.14-1.066.4-1.54z" clip-rule="evenodd"/>
-                </svg>
+      <!-- GÜNÜN GERÇEK ÇIKMIŞ ÖSYM SORUSU VIP VİTRİNİ -->
+      <div class="group relative fire-banner rounded-3xl p-4 sm:p-6 text-white overflow-hidden shadow-lg">
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-2 min-w-0 flex-1 text-left">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-black uppercase tracking-wider border border-white/25 max-w-full">
+              <svg class="w-3 h-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+              <span class="truncate">ORİJİNAL ÖSYM ARŞİVİ • GÜNDE 1 SORU</span>
+            </div>
+            <h3 class="text-lg sm:text-2xl font-black text-white tracking-tight leading-snug">
+              Günün Gerçek Çıkmış Sorusu
+            </h3>
+            <p class="text-xs sm:text-sm font-medium text-red-50/95 leading-relaxed">
+              1.200 orijinal çıkmış ÖSYM sorusu arasından bugüne özel seçilen soru ve otomatik kelime, bağlaç analizi.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto lg:flex-shrink-0">
+            <button type="button" onclick="ydsApp.openDailyQuestion(0)" class="py-3 px-5 rounded-2xl font-black text-xs sm:text-sm bg-white text-red-600 shadow-lg shadow-red-900/20 transition transform active:scale-95 flex items-center justify-center gap-2 whitespace-nowrap">
+              <span>Bugünün Sorusunu Çöz</span>
+              <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+            <button type="button" onclick="ydsApp.openDailyQuestion(1)" class="py-3 px-4 rounded-2xl font-extrabold text-xs bg-black/25 hover:bg-black/35 text-white border border-white/25 transition active:scale-95 inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+              <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Son 7 Gün Arşivi</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUGÜNÜN 3 GÖREVİ (DAILY QUESTS) + GÜNLÜK SERİ -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Sol: Bugünün 3 Görevi & Seri (7 Kolon) -->
+        <div id="dailyStreakCard" class="lg:col-span-7 bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+              <div id="streakIconBox" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-md shadow-orange-500/25 flex-shrink-0">
+                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.527.82-1.124 1.956-1.528 3.013a22.25 22.25 0 00-1.148 4.288A4.978 4.978 0 006 12a5 5 0 0010 0c0-.82-.2-1.594-.555-2.278a22.348 22.348 0 00-1.6-3.84c-.392-.74-.82-1.47-1.45-2.329zm-3.82 8.64a3 3 0 015.425 0c.26.474.4.998.4 1.54 0 1.657-1.343 3-3 3s-3-1.343-3-3c0-.542.14-1.066.4-1.54z" clip-rule="evenodd"/></svg>
               </div>
               <div>
                 <div class="flex items-center gap-2">
-                  <h3 class="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
-                    <span id="streakDayCount">0</span> Günlük Seri
-                  </h3>
-                  <span id="streakBestBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">En İyi: 0 Gün</span>
-                  <button type="button" id="shareStreakBtn" onclick="ydsApp.shareStreakCard()" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 hover:bg-indigo-100 transition active:scale-95" title="Serini Paylaş">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                    <span>Paylaş</span>
-                  </button>
+                  <h3 class="text-base sm:text-lg font-black text-gray-900 dark:text-white"><span id="streakDayCount">0</span> Günlük Seri</h3>
+                  <span id="streakBestBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">En İyi: 0 Gün</span>
+                  <button type="button" id="shareStreakBtn" onclick="ydsApp.shareStreakCard()" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300">Paylaş</button>
                 </div>
-                <p id="streakMotivationText" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                  Serini başlatmak ve korumak için bugün hedefini tamamla!
-                </p>
+                <p id="streakMotivationText" class="text-[11px] text-gray-500 dark:text-gray-400 font-medium">Bugünün görevlerini tamamla, serini ve XP'ni büyüt!</p>
               </div>
             </div>
 
-            <!-- Günlük Hedef Seçici -->
-            <div class="flex items-center space-x-1 bg-gray-100 dark:bg-gray-700/80 p-1 rounded-xl border border-gray-200/60 dark:border-gray-600">
+            <div class="flex items-center space-x-1 bg-gray-100 dark:bg-gray-700/80 p-1 rounded-xl">
               <span class="text-[10px] font-bold text-gray-500 dark:text-gray-300 px-1.5">Hedef:</span>
               <button type="button" onclick="ydsApp.setDailyTarget(10)" id="dailyTargetBtn10" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition">10</button>
               <button type="button" onclick="ydsApp.setDailyTarget(15)" id="dailyTargetBtn15" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition">15</button>
@@ -464,428 +501,478 @@
             </div>
           </div>
 
-          <!-- Günlük Hedef İlerleme Çubuğu -->
-          <div class="space-y-1.5 pt-1">
+          <!-- Günlük İlerleme Çubuğu -->
+          <div class="space-y-1">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-gray-700 dark:text-gray-200">
-                Bugünkü İlerleme: <strong id="dailyGoalProgressText" class="text-indigo-600 dark:text-indigo-400">0 / 15</strong> Soru & Kelime
-              </span>
-              <span id="dailyGoalStatusBadge" class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">
-                %0 Tamamlandı
-              </span>
+              <span class="font-bold text-gray-700 dark:text-gray-200">Bugünkü İlerleme: <strong id="dailyGoalProgressText" class="text-indigo-600 dark:text-indigo-400">0 / 15</strong></span>
+              <span id="dailyGoalStatusBadge" class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">%0 Tamamlandı</span>
             </div>
-            <div class="w-full h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden p-0.5 border border-gray-200/60 dark:border-gray-600/60">
+            <div class="w-full h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
               <div id="dailyGoalProgressBar" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-500" style="width: 0%"></div>
             </div>
           </div>
-          <!-- Seri Kurtarma (Streak Freeze) Ödüllü Video Kartı -->
+
+          <!-- Bugünün 3 Görevi Listesi -->
+          <div id="dailyQuestsCard" class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Bugünün 3 Görevi</span>
+              <span id="dailyQuestsSummaryPill" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">0 / 3 Tamamlandı</span>
+            </div>
+            <div id="dailyQuestsList" class="space-y-2"></div>
+          </div>
+
+          <!-- Seri Kurtarma -->
           <div id="streakRescueBanner" class="hidden p-3 rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/50 dark:to-amber-950/40 border border-rose-200/80 dark:border-rose-800/70 flex flex-wrap items-center justify-between gap-2.5">
             <div class="space-y-0.5 min-w-0 flex-1">
               <span class="text-xs font-extrabold text-rose-800 dark:text-rose-200 block" id="streakRescueTitle">Serin kırılmak üzere!</span>
               <span class="text-[11px] text-rose-700/80 dark:text-rose-300/80 block">Kısa bir video izleyerek serini bugün kurtarabilirsin.</span>
             </div>
-            <button type="button" onclick="ydsApp.rescueStreakWithAd()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-700 hover:to-amber-600 text-white shadow-sm transition active:scale-95 flex items-center gap-1.5 flex-shrink-0">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              <span>Seriyi Kurtar</span>
-            </button>
+            <button type="button" onclick="ydsApp.rescueStreakWithAd()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-sm active:scale-95">Seriyi Kurtar</button>
           </div>
         </div>
 
-        <!-- Sağ: Kaldığın Yerden Devam Et Kartı (5 Kolon) -->
-        <div id="continueLastSessionCard" class="lg:col-span-5 bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/60">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span id="continueSessionBadge">Hızlı Erişim</span>
-              </span>
-              <span id="continueSessionProgressPill" class="text-[11px] font-bold text-gray-400 dark:text-gray-400">Hazır</span>
+        <!-- Sağ: 2 Dakikada Seviyeni Ölç + Kaldığın Yerden Devam Et (5 Kolon) -->
+        <div class="lg:col-span-5 space-y-4 flex flex-col justify-between">
+          <!-- 2 Dakikada Seviyeni Ölç Kartı -->
+          <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-3xl p-5 shadow-md space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20">2 Dakikalık Hızlı Test</span>
+              <span id="diagnosticStatusPill" class="text-[11px] font-bold text-emerald-100">6 Soru</span>
             </div>
-            <h3 id="continueSessionTitle" class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white leading-snug">
-              Kaldığın Yerden Devam Et
-            </h3>
-            <p id="continueSessionDesc" class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-              En son çalıştığınız deneme veya alıştırma oturumuna kaldığınız sorudan tek tıkla geri dönün.
-            </p>
+            <h3 class="text-base sm:text-lg font-black leading-snug">Şu An Girsen Kaç Puan Alırsın?</h3>
+            <p class="text-xs text-emerald-100 leading-relaxed">6 soruluk mini seviye testi ile tahmini sınav puanını ve zayıf konunu 2 dakikada öğren.</p>
+            <button type="button" onclick="ydsApp.startPlacementDiagnostic()" class="w-full py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-black bg-white text-emerald-700 hover:bg-emerald-50 shadow-sm transition active:scale-95">
+              2 Dakikada Seviyeni Ölç →
+            </button>
           </div>
-          <div>
-            <button id="continueSessionBtn" type="button" onclick="ydsApp.continueLastSession()" class="w-full py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 flex items-center justify-center space-x-2 transition transform active:scale-98">
+
+          <!-- Kaldığın Yerden Devam Et -->
+          <div id="continueLastSessionCard" class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300">
+                  <span id="continueSessionBadge">Hızlı Erişim</span>
+                </span>
+                <span id="continueSessionProgressPill" class="text-[11px] font-bold text-gray-400">Hazır</span>
+              </div>
+              <h3 id="continueSessionTitle" class="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white leading-snug">Kaldığın Yerden Devam Et</h3>
+              <p id="continueSessionDesc" class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">Son çalıştığın deneme veya alıştırmaya kaldığın sorudan devam et.</p>
+            </div>
+            <button id="continueSessionBtn" type="button" onclick="ydsApp.continueLastSession()" class="w-full py-2.5 px-4 rounded-2xl font-bold text-xs sm:text-sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm flex items-center justify-center space-x-2 transition active:scale-98">
               <span id="continueSessionBtnText">Çalışmaya Devam Et</span>
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             </button>
           </div>
         </div>
-
       </div>
 
-      <!-- 2 Saatlik Reklamsız Odak Modu + Günlük Hatırlatıcı Opt-in Şeritleri -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div id="focusPassHomeCard" class="bg-gradient-to-r from-indigo-50 via-violet-50 to-amber-50 dark:from-indigo-950/60 dark:via-violet-950/50 dark:to-amber-950/30 rounded-3xl p-4 sm:p-5 border border-indigo-200/80 dark:border-indigo-800/70 shadow-sm flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            </div>
-            <div class="min-w-0">
-              <h4 id="focusPassHomeTitle" class="text-xs sm:text-sm font-black text-gray-900 dark:text-white truncate">2 Saatlik Odak Modu</h4>
-              <p id="focusPassHomeDesc" class="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">1 kısa video izle, 2 saat sıfır geçiş reklamıyla çalış!</p>
-            </div>
-          </div>
-          <button id="focusPassHomeBtn" type="button" onclick="ydsApp.activateFocusPassWithAd()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 flex-shrink-0 whitespace-nowrap">
-            Video İzle &amp; Aç
-          </button>
-        </div>
-
-        <div id="reminderOptInBanner" class="hidden bg-white dark:bg-gray-800 rounded-3xl p-4 sm:p-5 border border-emerald-200/80 dark:border-emerald-800/70 shadow-sm flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            </div>
-            <div class="min-w-0">
-              <h4 class="text-xs sm:text-sm font-black text-gray-900 dark:text-white truncate">Serini Unutma!</h4>
-              <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">Günün sorusu &amp; akşam seri hatırlatıcılarını aç.</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button type="button" onclick="ydsApp.dismissReminderBanner()" class="px-2.5 py-2 rounded-xl text-[11px] font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition">Sonra</button>
-            <button type="button" onclick="ydsApp.enableRemindersFromBanner()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-95">Aç</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2027 ÖSYM Sınav Geri Sayım Kartı -->
-      <div id="examCountdownCard" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-950 text-white rounded-3xl p-4 sm:p-5 border border-indigo-700/60 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="flex items-center gap-3.5 min-w-0">
+      <!-- Kompakt Sınav Geri Sayımı & Hedef Puan Özeti -->
+      <div id="examCountdownCard" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-950 text-white rounded-3xl p-4 sm:p-5 border border-indigo-700/60 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
           <div class="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex flex-col items-center justify-center flex-shrink-0">
             <span id="examCountdownDays" class="text-lg font-black leading-none">--</span>
             <span class="text-[9px] font-extrabold uppercase tracking-wider mt-0.5">GÜN</span>
           </div>
-          <div class="min-w-0 space-y-0.5">
+          <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">2027 ÖSYM Takvimi</span>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200">2027 Takvimi</span>
               <span id="examCountdownDateLabel" class="text-[11px] font-semibold text-indigo-200 truncate">28 Şubat 2027 • Pazar</span>
             </div>
             <h3 id="examCountdownTitle" class="text-sm sm:text-base font-black text-white truncate">2027-YÖKDİL/1 Hedefine Hazırlan</h3>
-            <p class="text-[11px] text-indigo-200/90">Her gün 10 soru çözerek hedef puanına adım adım yaklaş.</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <button type="button" onclick="ydsApp.setTargetExam('eyds1_2027')" id="examTab_eyds1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">e-YDS (16 Oca)</button>
-          <button type="button" onclick="ydsApp.setTargetExam('yokdil1_2027')" id="examTab_yokdil1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">YÖKDİL/1 (28 Şub)</button>
-          <button type="button" onclick="ydsApp.setTargetExam('yds1_2027')" id="examTab_yds1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">YDS/1 (28 Mar)</button>
-          <button type="button" onclick="ydsApp.setTargetExam('ydt_2027')" id="examTab_ydt_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 transition">YDT (20 Haz)</button>
-          <button type="button" onclick="ydsApp.startSprintMode()" class="ml-auto sm:ml-1 px-3 py-1.5 rounded-xl text-[11px] font-black bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs transition active:scale-95">5 Dk Sprint →</button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="ydsApp.setTargetExam('eyds1_2027')" id="examTab_eyds1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-indigo-100">e-YDS</button>
+          <button type="button" onclick="ydsApp.setTargetExam('yokdil1_2027')" id="examTab_yokdil1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-indigo-100">YÖKDİL/1</button>
+          <button type="button" onclick="ydsApp.setTargetExam('yds1_2027')" id="examTab_yds1_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-indigo-100">YDS/1</button>
+          <button type="button" onclick="ydsApp.setTargetExam('ydt_2027')" id="examTab_ydt_2027" class="exam-target-pill px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-indigo-100">YDT</button>
+          <button type="button" onclick="ydsApp.startSprintMode()" class="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-black bg-amber-400 hover:bg-amber-300 text-slate-950 transition active:scale-95">5 Dk Sprint →</button>
         </div>
       </div>
 
-      <!-- YDS Puan Hedefi ve Dinamik Seviye Çubuğu Kartı -->
-      <div id="ydsScoreTargetCard" class="bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="flex items-start sm:items-center space-x-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 flex-shrink-0">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+      <!-- Hedef Puan & Dinamik Seviye Çubuğu -->
+      <div id="ydsScoreTargetCard" class="bg-white dark:bg-gray-800 rounded-3xl p-4 sm:p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-black text-gray-900 dark:text-white">
+                Tahmini Seviyen: <span id="estimatedYdsScoreText" class="text-emerald-600 dark:text-emerald-400">0.0 Puan</span>
+              </h3>
+              <span id="estimatedYdsBandBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">Veri Bekleniyor</span>
             </div>
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight">
-                  Tahmini YDS Seviyeniz: <span id="estimatedYdsScoreText" class="text-emerald-600 dark:text-emerald-400">0.0 Puan</span>
-                </h3>
-                <span id="estimatedYdsBandBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
-                  Veri Bekleniyor
-                </span>
-              </div>
-              <p id="ydsTargetDiffText" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                Hedef puanınızı seçin; çözdüğünüz sorulara göre YDS seviyeniz canlı hesaplansın.
-              </p>
-            </div>
+            <p id="ydsTargetDiffText" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Çözdüğün sorulara göre tahmini sınav puanın canlı güncellenir.</p>
           </div>
-
-          <!-- Hedef Puan Seçici -->
-          <div class="flex items-center space-x-1 bg-gray-100 dark:bg-gray-700/80 p-1 rounded-xl border border-gray-200/60 dark:border-gray-600 self-start md:self-auto">
-            <span class="text-[10px] font-bold text-gray-500 dark:text-gray-300 px-1.5 whitespace-nowrap">Hedef YDS:</span>
-            <button type="button" onclick="ydsApp.setYdsScoreTarget(55)" id="ydsTargetBtn55" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition" title="55 Puan (Akademik Baraj)">55 (Baraj)</button>
-            <button type="button" onclick="ydsApp.setYdsScoreTarget(70)" id="ydsTargetBtn70" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition" title="70 Puan (C Seviyesi)">70 (C)</button>
-            <button type="button" onclick="ydsApp.setYdsScoreTarget(80)" id="ydsTargetBtn80" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition" title="80 Puan (B Seviyesi)">80 (B)</button>
-            <button type="button" onclick="ydsApp.setYdsScoreTarget(90)" id="ydsTargetBtn90" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition" title="90 Puan (A Seviyesi)">90 (A)</button>
+          <div id="examTargetButtonsContainer" class="flex items-center space-x-1 bg-gray-100 dark:bg-gray-700/80 p-1 rounded-xl self-start md:self-auto">
+            <span class="text-[10px] font-bold text-gray-500 dark:text-gray-300 px-1.5 whitespace-nowrap">Hedef:</span>
+            <button type="button" onclick="ydsApp.setYdsScoreTarget(55)" id="ydsTargetBtn55" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition">55</button>
+            <button type="button" onclick="ydsApp.setYdsScoreTarget(70)" id="ydsTargetBtn70" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition">70</button>
+            <button type="button" onclick="ydsApp.setYdsScoreTarget(80)" id="ydsTargetBtn80" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition">80</button>
+            <button type="button" onclick="ydsApp.setYdsScoreTarget(90)" id="ydsTargetBtn90" class="px-2 py-1 rounded-lg text-[11px] font-extrabold transition">90</button>
           </div>
         </div>
-
-        <!-- Seviye İlerleme Çubuğu -->
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <div class="flex items-center justify-between text-[11px]">
-            <span id="ydsScoreScaleLabel" class="font-bold text-gray-500 dark:text-gray-400">
-              0 Puan (Başlangıç) → Hedef: 70 Puan
-            </span>
-            <span id="ydsTargetPercentBadge" class="font-extrabold text-emerald-600 dark:text-emerald-400">
-              Hedefe %0 Ulaşıldı
-            </span>
+            <span id="ydsScoreScaleLabel" class="font-bold text-gray-500 dark:text-gray-400">0 → Hedef: 70</span>
+            <span id="ydsTargetPercentBadge" class="font-extrabold text-emerald-600 dark:text-emerald-400">Hedefe %0</span>
           </div>
-          <div class="w-full h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden p-0.5 border border-gray-200/60 dark:border-gray-600/60">
+          <div class="w-full h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
             <div id="ydsScoreProgressBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500 transition-all duration-500" style="width: 0%"></div>
           </div>
         </div>
       </div>
 
-      <!-- Günün Sorusu Banner -->
-      <div class="group relative fire-banner rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between text-white cursor-pointer transform transition-all duration-300 hover:scale-[1.01] overflow-hidden" onclick="ydsApp.openDailyQuestion()">
-        <div class="text-center sm:text-left mb-4 sm:mb-0 relative z-10 pl-0 sm:pl-4">
-          <h3 class="text-2xl sm:text-3xl font-black text-white flex items-center justify-center sm:justify-start gap-2 tracking-tight drop-shadow-sm">
-            <span>Günün Sorusu</span>
-          </h3>
-          <p class="text-sm font-semibold text-red-50 mt-1.5 max-w-md opacity-90">Her güne 1 orijinal YDS sorusuyla güncel kal ve hızlan!</p>
+      <!-- 2 Saatlik Odak Modu + Hatırlatıcı + Günün Tüyosu -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div id="focusPassHomeCard" class="bg-gradient-to-r from-indigo-50 via-violet-50 to-amber-50 dark:from-indigo-950/60 dark:via-violet-950/50 dark:to-amber-950/30 rounded-3xl p-4 border border-indigo-200/80 dark:border-indigo-800/70 shadow-sm flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h4 id="focusPassHomeTitle" class="text-xs sm:text-sm font-black text-gray-900 dark:text-white truncate">2 Saatlik Odak Modu</h4>
+            <p id="focusPassHomeDesc" class="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">1 kısa video izle, 2 saat sıfır geçiş reklamıyla çalış!</p>
+          </div>
+          <button id="focusPassHomeBtn" type="button" onclick="ydsApp.activateFocusPassWithAd()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 shrink-0">Video İzle &amp; Aç</button>
         </div>
-        <button class="py-3.5 px-8 rounded-2xl font-black text-sm bg-white text-red-600 shadow-xl shadow-red-900/20 transition transform group-hover:scale-105 group-active:scale-95 relative z-10 flex items-center gap-2">
-          <span>GÖSTER</span>
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+
+        <div id="reminderOptInBanner" class="hidden bg-white dark:bg-gray-800 rounded-3xl p-4 border border-emerald-200/80 dark:border-emerald-800/70 shadow-sm flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h4 class="text-xs sm:text-sm font-black text-gray-900 dark:text-white truncate">Günlük Çıkmış Soru Bildirimi</h4>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">Her sabah çıkmış soru &amp; akşam SRS hatırlatıcısı al.</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="ydsApp.dismissReminderBanner()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-gray-500 hover:bg-gray-100">Sonra</button>
+            <button type="button" onclick="ydsApp.enableRemindersFromBanner()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white">Aç</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 rounded-3xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 flex items-start space-x-3">
+        <div class="w-9 h-9 rounded-2xl bg-amber-200/80 dark:bg-amber-900/60 flex items-center justify-center flex-shrink-0 text-amber-700 dark:text-amber-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide">Günün Sınav Tüyosu</h4>
+          <p id="homeDailyTipText" class="text-xs sm:text-sm text-amber-950/90 dark:text-amber-100 leading-relaxed font-medium mt-0.5"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 1B. ÇALIŞ SEKME EKRANI (STUDY HUB) ==================== -->
+    <div id="studyHubView" class="hidden space-y-6 animate-in fade-in duration-300">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">Soru &amp; Deneme Merkezi</h2>
+          <p id="studyHubSubtitle" class="text-xs text-gray-500 dark:text-gray-400">Kısa 5 soruluk turlardan 80 soruluk tam denemelere kadar tüm çalışma modları</p>
+        </div>
+      </div>
+
+      <!-- 3 Dakikalık Konu Mikro Setleri (5 Soru) -->
+      <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-black text-gray-900 dark:text-white">3 Dakikalık Konu Mikro Setleri (5 Soru)</h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Molada veya metroda tek konuda hızlan</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl text-[10px] font-black bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">HIZLI SET</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button type="button" onclick="ydsApp.startMicroSet('all')" class="p-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-black text-left shadow-sm active:scale-95 transition">Sınavıma Özel<span class="block text-[10px] font-medium opacity-85 mt-0.5">5 Karışık Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Kelime Bilgisi')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Kelime<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Dilbilgisi')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Bağlaç &amp; Gramer<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Okuma Anlama')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Okuma Parçası<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Cloze Test')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Cloze Test<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Cümle Tamamlama')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Cümle Tamamla<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Ceviri')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Çeviri<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+          <button type="button" onclick="ydsApp.startMicroSet('Paragraf Tamamlama')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Paragraf &amp; Akış<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">5 Soru</span></button>
+        </div>
+      </div>
+
+      <!-- Zayıf Konu Koçu Kartı -->
+      <div id="weakTopicCoachCard" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-5 border border-indigo-500/30 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-1.5 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300">Zayıf Konu Koçu</span>
+            <div id="weakCoachBadges" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+          <h3 id="weakCoachTitle" class="text-base font-extrabold text-white">Kişisel Performans Analizi</h3>
+          <p id="weakCoachDesc" class="text-xs text-indigo-100/90 leading-relaxed">En çok puan kaybettiğin soru tipi tespit edilir ve tek tıkla antrenman başlar.</p>
+        </div>
+        <button id="weakCoachActionBtn" type="button" onclick="ydsApp.startWeakTopicPractice()" class="w-full md:w-auto py-3 px-5 rounded-2xl font-extrabold text-xs sm:text-sm bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-md active:scale-95 transition">
+          <span id="weakCoachActionBtnText">Eksik Konumu Çalış</span>
         </button>
       </div>
 
-      <!-- Akıllı YDS Koçu & Zayıf Konu Analizi Kartı -->
-      <div id="weakTopicCoachCard" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-5 sm:p-6 border border-indigo-500/30 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div class="flex items-start space-x-4 flex-1">
-          <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center flex-shrink-0 mt-0.5">
-            <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          </div>
-          <div class="space-y-2 flex-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                Zayıf Konu Koçu
-              </span>
-              <div id="weakCoachBadges" class="flex flex-wrap items-center gap-1.5"></div>
+      <!-- Ana Çalışma Kartları -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 80 Soruluk Denemeler -->
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">80 Soruluk Tam Denemeler</h3>
+              <span class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">13 Özgün Deneme</span>
             </div>
-            <h3 id="weakCoachTitle" class="text-base sm:text-lg font-extrabold text-white">
-              Kişisel Performans ve Eksik Konu Analizi
-            </h3>
-            <p id="weakCoachDesc" class="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">
-              Çözdüğünüz sorular analiz edilerek en çok puan kaybettiğiniz soru tipi tespit edilir ve tek tıkla nokta atışı antrenman başlatılır.
-            </p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">1.040 özgün çözümlü soru, akıllı duraklatmalı sayaç ve seçili sınavına göre resmi puan/net karnesi.</p>
+          </div>
+          <button onclick="ydsApp.openYearExamModal()" class="w-full py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm active:scale-98 transition">Deneme Sınavlarını Gör →</button>
+        </div>
+
+        <!-- Arkadaşla Ortak Çözüm & Düello -->
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">Arkadaşla Ortak Çözüm</h3>
+              <span class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">ODA KODLU • CANLI</span>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Oda kodu oluştur, arkadaşına gönder, aynı soruları birlikte çöz ve skoru canlı gör!</p>
+          </div>
+          <button type="button" onclick="ydsApp.openDuelModal()" class="w-full py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-sm active:scale-98 transition inline-flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Oda Kur / Oda Kodu Gir</span>
+          </button>
+        </div>
+
+        <!-- 5 Dakikada 10 Soru (Sprint) -->
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">5 Dakikada 10 Soru (Sprint)</h3>
+              <span id="homeSprintRecordBadge" class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300">HIZLI TUR</span>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">5 dakika geri sayımlı, 10 soruluk yüksek tempolu hız ve odak testi.</p>
+          </div>
+          <button type="button" onclick="ydsApp.startSprintMode()" class="w-full py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-sm active:scale-98 transition">Hızlı Sprint Başlat (05:00)</button>
+        </div>
+
+        <!-- İnatçı Hatalarım (Hata Eritme) -->
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">İnatçı Hatalarım</h3>
+              <div class="flex items-center gap-1 shrink-0">
+                <span id="homeMistakeCountBadge" class="px-2 py-0.5 rounded-xl text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">0 Hata</span>
+                <span id="homeMeltedCountBadge" class="px-2 py-0.5 rounded-xl text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">0 Eritildi</span>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Yanlış yaptığın soruları tekrar çöz; doğru yaptıkça hata havuzundan silinsin.</p>
+          </div>
+          <button type="button" onclick="ydsApp.startMistakeMelterMode()" class="w-full py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-sm active:scale-98 transition"><span id="homeMistakeBtnText">Hatalarımı Eritmeye Başla</span></button>
+        </div>
+
+        <!-- Bağlaç, Edat & Phrasal Verb Kampı -->
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">Bağlaç, Edat &amp; Phrasal Kampı</h3>
+              <span class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300">45+ KRİTİK YAPI</span>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">En çok puan getiren bağlaç (+SVO/+İsim), edat ve phrasal verb yapıları + gerçek soru örnekleri.</p>
+          </div>
+          <button type="button" onclick="ydsApp.openGrammarCampModal()" class="w-full py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm active:scale-98 transition">Hızlı Kamp Rehberini Aç</button>
+        </div>
+
+        <!-- Alıştırmalık Sorular (Bağımsız Havuz) -->
+        <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">Alıştırmalık Sorular (227)</h3>
+              <span class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">BAĞIMSIZ HAVUZ</span>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Denemeleri kirletmeden açıklamalı bağımsız havuzdan karışık veya filtreli soru çöz.</p>
+          </div>
+          <button onclick="ydsApp.startPracticeMode()" class="w-full py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm active:scale-98 transition">Alıştırmaya Başla →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 1C. KELİME SEKME EKRANI (VOCAB & SRS HUB) ==================== -->
+    <div id="vocabHubView" class="hidden space-y-6 animate-in fade-in duration-300">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">Akıllı Kelime &amp; SRS Merkezi</h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Unutma eğrisine göre aralıklı tekrar (Leitner), alan paketleri ve 60 sn eşleştirme oyunu</p>
+        </div>
+        <button type="button" onclick="ydsApp.openLearningPoolModal()" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <span>Havuzum (<span id="vocabHubPoolCount">0</span>)</span>
+        </button>
+      </div>
+
+      <!-- SRS Akıllı Tekrar Durum Kartı -->
+      <div class="bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20">Leitner 5-Kutu Hafıza Sistemi</span>
+            <h3 class="text-xl font-black mt-1">Bugün Tekrar Zamanı Gelen: <span id="srsDueCountText" class="text-amber-300">0</span> Kelime</h3>
+            <p class="text-xs text-emerald-100 mt-0.5">Doğru bildiğin kelimelerin tekrar aralığı uzar (12s → 2g → 5g → 12g → 30g).</p>
+          </div>
+          <button type="button" onclick="window.vocabTrainer?.start('srs_due')" class="px-5 py-3 rounded-2xl text-xs sm:text-sm font-black bg-white text-emerald-700 hover:bg-emerald-50 shadow-md active:scale-95 transition shrink-0">
+            SRS Tekrarını Başlat →
+          </button>
+        </div>
+        <div id="srsBoxDistribution" class="grid grid-cols-5 gap-2 text-center text-[11px] bg-black/20 p-2.5 rounded-2xl">
+          <div><span class="font-black text-sm block" id="srsBox1Count">0</span><span class="opacity-80">Kutu 1</span></div>
+          <div><span class="font-black text-sm block" id="srsBox2Count">0</span><span class="opacity-80">Kutu 2</span></div>
+          <div><span class="font-black text-sm block" id="srsBox3Count">0</span><span class="opacity-80">Kutu 3</span></div>
+          <div><span class="font-black text-sm block" id="srsBox4Count">0</span><span class="opacity-80">Kutu 4</span></div>
+          <div><span class="font-black text-sm block" id="srsBox5Count">0</span><span class="opacity-80">Usta</span></div>
+        </div>
+      </div>
+
+      <!-- 60 Saniye Kelime Eşleştirme Oyunu (Match Rush) -->
+      <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white rounded-3xl p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/20">60 SANİYE OYUN</span>
+            <span id="matchRushBestBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-black/25">Rekor: 0 Puan</span>
+          </div>
+          <h3 class="text-lg sm:text-xl font-black">Kelime Eşleştirme (Match Rush)</h3>
+          <p class="text-xs text-amber-50">İngilizce ve Türkçe eşlerini hızla eşleştir, kombo çarpanı ile rekorunu kır!</p>
+        </div>
+        <button type="button" onclick="ydsApp.startMatchRush()" class="px-6 py-3 rounded-2xl text-sm font-black bg-white text-orange-600 hover:bg-orange-50 shadow-md active:scale-95 transition shrink-0">
+          Oyunu Başlat (60 sn)
+        </button>
+      </div>
+
+      <!-- Alan & Sınav Kelime Paketleri -->
+      <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm space-y-3">
+        <h3 class="text-base font-black text-gray-900 dark:text-white">Sınav &amp; Alan Kelime Paketleri</h3>
+        <div id="vocabDomainPacksGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button type="button" onclick="window.vocabTrainer?.start('recommended')" class="p-3 rounded-2xl bg-indigo-600 text-white text-xs font-black text-left active:scale-95 transition">Sınavıma Özel<span class="block text-[10px] font-medium opacity-85 mt-0.5">Hedef alana göre</span></button>
+          <button type="button" onclick="window.vocabTrainer?.start('all')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Tüm Kelimeler<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">962 Akademik</span></button>
+          <button type="button" onclick="window.vocabTrainer?.start('saglik')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Sağlık &amp; TIPDİL<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">YÖKDİL Sağlık</span></button>
+          <button type="button" onclick="window.vocabTrainer?.start('fen')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Fen &amp; Teknoloji<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">YÖKDİL Fen</span></button>
+          <button type="button" onclick="window.vocabTrainer?.start('sosyal')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">Sosyal Bilimler<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">YÖKDİL Sosyal</span></button>
+          <button type="button" onclick="window.vocabTrainer?.start('ydt')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">YDT / Hazırlık<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Temel Çekirdek</span></button>
+          <button type="button" onclick="window.vocabTrainer?.start('academic_c1')" class="p-3 rounded-2xl bg-slate-100 dark:bg-gray-700/80 text-gray-800 dark:text-gray-100 text-xs font-extrabold text-left active:scale-95 transition">IELTS / TOEFL C1<span class="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">İleri Akademik</span></button>
+          <button type="button" onclick="ydsApp.openVocabQuizModal('all')" class="p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-extrabold text-left active:scale-95 transition">5 Şıklı Quiz<span class="block text-[10px] opacity-80 mt-0.5">Çoktan Seçmeli</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 1D. ARA SEKME EKRANI (SEARCH & CONTEXT HUB) ==================== -->
+    <div id="searchHubView" class="hidden space-y-5 animate-in fade-in duration-300">
+      <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200/80 dark:border-gray-700 shadow-sm space-y-3">
+        <h2 class="text-lg sm:text-xl font-black text-gray-900 dark:text-white">Akıllı Sözlük &amp; Bağlam Arama</h2>
+        <p class="text-xs text-gray-500 dark:text-gray-400">Herhangi bir kelime veya bağlaç yaz: hem Türkçe anlamını öğren hem geçtiği tüm gerçek sınav sorularını anında gör.</p>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input
+              type="search"
+              id="contextSearchHubInput"
+              dir="ltr"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Kelime veya ifade ara (örn: mitigate, albeit, account for)..."
+              oninput="ydsApp.onContextSearchTyping(this.value)"
+              class="w-full pl-4 pr-9 py-3 text-sm rounded-2xl bg-slate-100 dark:bg-gray-700 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-gray-900 text-gray-900 dark:text-white outline-none transition"
+            />
+            <button type="button" id="clearContextSearchBtn" onclick="ydsApp.clearContextSearch()" aria-label="Aramayı temizle" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-300/80 dark:bg-gray-600 text-gray-700 dark:text-gray-200 text-xs font-black flex items-center justify-center">&times;</button>
+          </div>
+          <button type="button" onclick="ydsApp.handleContextSearchInput(document.getElementById('contextSearchHubInput')?.value || '')" class="px-4 py-3 rounded-2xl text-xs font-black bg-indigo-600 text-white shrink-0">Ara</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <button type="button" onclick="ydsApp.quickSearchWord('however')" class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold">however</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('despite')" class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold">despite</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('result in')" class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold">result in</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('stem from')" class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold">stem from</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('abundant')" class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold">abundant</button>
+          <button type="button" onclick="ydsApp.quickSearchWord('implement')" class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold">implement</button>
+        </div>
+      </div>
+
+      <div id="contextSearchResultsContainer" class="space-y-4">
+        <div class="p-6 rounded-3xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-center text-xs sm:text-sm text-indigo-800 dark:text-indigo-200 font-medium">
+          Yukarıdaki kutuya bir kelime yazın; çevrimdışı sözlük anlamını ve o kelimenin geçtiği gerçek sınav sorularını listeleyelim.
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 2. PROFİL, KARNE & ARAÇLAR EKRANI (REPORT VIEW) ==================== -->
+    <div id="reportView" class="hidden space-y-6 animate-in fade-in duration-300">
+      <!-- Profil Üst Kartı & Hızlı Araçlar -->
+      <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 text-white rounded-3xl p-5 sm:p-6 border border-indigo-700/50 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span id="profileExamBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">YDS / e-YDS</span>
+            <h2 class="text-xl sm:text-2xl font-black mt-1"><span id="profileUserNameText">Aday</span> • <span id="profileXpLevelText" class="text-amber-300">Seviye 1</span></h2>
+            <p class="text-xs text-indigo-200">Toplam <strong id="profileTotalXpText" class="text-white">0 XP</strong> • Hedef sınavını ve araçlarını buradan yönetebilirsin.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="ydsApp.openQuickProfileEdit()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+              <span>Profili Düzenle</span>
+            </button>
+            <button type="button" onclick="ydsApp.openExamSwitcherModal()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Sınav Değiştir</span>
+            </button>
+            <button type="button" onclick="ydsApp.shareAppWithFriend()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+              <span>Arkadaş Davet Et</span>
+            </button>
           </div>
         </div>
-        <div class="w-full md:w-auto flex-shrink-0">
-          <button id="weakCoachActionBtn" type="button" onclick="ydsApp.startWeakTopicPractice()" class="w-full md:w-auto py-3.5 px-5 rounded-2xl font-extrabold text-xs sm:text-sm bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 shadow-md shadow-amber-500/20 flex items-center justify-center space-x-2 transition transform active:scale-95">
-            <span id="weakCoachActionBtnText">Eksik Konumu Çalış</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          <button type="button" onclick="ydsApp.openAllNotesModal()" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-left transition inline-flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <span>Soru Notlarım</span>
+          </button>
+          <button type="button" onclick="document.getElementById('pdfImportModal')?.classList.remove('hidden')" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-left transition inline-flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>PDF İçe Aktar</span>
+          </button>
+          <button type="button" onclick="ydsApp.openSettingsModal()" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-left transition inline-flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Ayarlar</span>
+          </button>
+          <button type="button" onclick="ydsApp.openAdFreeModal()" class="p-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-xs font-extrabold text-left transition inline-flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            <span>ExamGo Pro</span>
           </button>
         </div>
       </div>
 
-      <!-- Ana Menü Butonları / Kartları (2x4 Simetrik Grid) -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-
-        <!-- Kart: Kelime Antrenmanı & Çoktan Seçmeli Quiz -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-teal-400 dark:hover:border-teal-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
-                Kelime Antrenmanı & Quiz
-              </h3>
-              <span class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 whitespace-nowrap shrink-0">
-                KART & TEST MODU
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              YDS'de en sık çıkan kelimeleri sağa/sola kaydırarak öğrenin veya <strong>5 şıklı çoktan seçmeli mini quiz</strong> ile kelime bilginizi test edin.
-            </p>
+      <!-- Haftalık Topluluk Ligi (Kota Dostu Firestore Tek Doküman) -->
+      <div id="weeklyLeagueCard" class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+              <span>Haftalık Çalışma Ligi</span>
+            </h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Haftalık XP sıralaması (İlk 3'e Altın Rozet)</p>
           </div>
-          <div class="pt-4 sm:pt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button type="button" onclick="window.startVocabTraining ? window.startVocabTraining() : ydsApp.startVocabTraining()" class="w-full py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white shadow-md shadow-teal-500/25 flex items-center justify-center space-x-1.5 transition transform active:scale-98">
-              <span>Kartlarla Çalış</span>
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-            </button>
-            <button type="button" onclick="ydsApp.openVocabQuizModal('all')" class="w-full py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm bg-teal-50 dark:bg-teal-950/70 hover:bg-teal-100 dark:hover:bg-teal-900/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 flex items-center justify-center space-x-1.5 transition transform active:scale-98">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-              <span>Kelime Quizi Çöz</span>
-            </button>
-          </div>
+          <button type="button" onclick="ydsApp.loadAndRenderWeeklyLeague(true)" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition">Yenile</button>
         </div>
-
-        <!-- Kart 1: 80 Soruluk YDS Deneme Sınavları -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-indigo-400 dark:hover:border-indigo-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                80 Soruluk Denemeler
-              </h3>
-              <span class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 whitespace-nowrap shrink-0">
-                13 Özgün Deneme
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              13 adet 80 soruluk (toplam 1.040 soru) ayrıntılı çözümlü özgün deneme sınavı. Akıllı duraklatmalı süre sayacı ve resmi YDS karne sistemi.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button onclick="ydsApp.openYearExamModal()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <span>Deneme Sınavlarını Gör</span>
-              <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Kart 2: Alıştırmalık Sorular (Karışık & Bağımsız) -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-amber-400 dark:hover:border-amber-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-                Alıştırmalık Sorular
-              </h3>
-              <span class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
-                BAĞIMSIZ HAVUZ
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              Denemelerdeki soruları yanlışlıkla çözmemeniz için <strong>tamamen farklı</strong> bağımsız bir havuzdan rastgele sorularla hızlanın.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button onclick="ydsApp.startPracticeMode()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md shadow-amber-500/25 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <span>Alıştırmaya Başla (Karışık Soru)</span>
-              <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- YENİ KART 3: 5 Dakikada 10 Soru — Hızlı Sprint Modu -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-cyan-400 dark:hover:border-cyan-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">
-                5 Dakikada 10 Soru (Sprint)
-              </h3>
-              <span id="homeSprintRecordBadge" class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 whitespace-nowrap shrink-0">
-                HIZLI TUR
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              Kısa molalarda 80 soruluk denemeye vakti olmayanlar için <strong>5 dakika geri sayımlı, 10 soruluk</strong> yüksek tempolu hız ve odak testi.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button type="button" onclick="ydsApp.startSprintMode()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white shadow-md shadow-cyan-500/25 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              <span>Hızlı Sprint Başlat (05:00)</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- YENİ KART 4: İnatçı Hatalarım — Akıllı Hata Eritme Modu -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-rose-400 dark:hover:border-rose-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
-                İnatçı Hatalarım (Hata Eritme)
-              </h3>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="homeMistakeCountBadge" class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 whitespace-nowrap">
-                  0 Hata
-                </span>
-                <span id="homeMeltedCountBadge" class="px-2 py-1 rounded-xl text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-                  0 Eritildi
-                </span>
-              </div>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              Yanlış yaptığınız soruları özel bir oturumda tekrar çözün. <strong>Doğru yaptığınız her soru hata havuzunuzdan düşer</strong> ve netinize eklenir.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button type="button" onclick="ydsApp.startMistakeMelterMode()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-md shadow-rose-500/25 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-              <span id="homeMistakeBtnText">Hatalarımı Eritmeye Başla</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- YENİ KART 5: Bağlaç, Edat & Phrasal Verb Hızlı Kamp Rehberi -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-purple-400 dark:hover:border-purple-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                Bağlaç, Edat & Phrasal Kampı
-              </h3>
-              <span class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 whitespace-nowrap shrink-0">
-                45+ KRİTİK YAPI
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              YDS'de en çok sorulan <strong>Bağlaç (+SVO / +İsim), Sıfat+Edat ve Phrasal Verb</strong> tablolarını inceleyin ve tek tıkla çıkmış sorularda görün.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button type="button" onclick="ydsApp.openGrammarCampModal()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md shadow-purple-500/25 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-              <span>Hızlı Kamp Rehberini Aç</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Kart 6: Deneme Raporları & Soru Karnesi -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-emerald-400 dark:hover:border-emerald-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                Raporlar ve Karne
-              </h3>
-              <span class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 whitespace-nowrap shrink-0">
-                7 GÜN GRAFİK & KARNE
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              Son 7 günlük soru çözüm grafiğinizi, konu bazlı başarı dağılımınızı ve yanlışlarınıza özel <strong>sınav taktiklerini</strong> keşfedin.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button onclick="ydsApp.showReportView()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <span>Karnemi ve Raporlarımı Gör</span>
-              <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Kart 7: Uygulama Ayarları -->
-        <div class="group relative bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200/80 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-slate-400 dark:hover:border-slate-600 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors">
-                Uygulama Ayarları
-              </h3>
-              <span class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
-                AYARLAR & VERİ
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-              Kullanıcı isminizi değiştirin, karanlık mod, ses efektleri ve akıllı süre sayacı tercihlerini ayarlayın, verilerinizi yönetin.
-            </p>
-          </div>
-          <div class="pt-4 sm:pt-5">
-            <button onclick="ydsApp.openSettingsModal()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white shadow-md shadow-slate-900/15 flex items-center justify-center space-x-2 transition transform active:scale-98">
-              <span>Ayarları Düzenle</span>
-              <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Günün YDS Tüyosu Kutusu -->
-      <div class="p-5 sm:p-6 rounded-3xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 flex items-start space-x-4">
-        <div class="w-10 h-10 rounded-2xl bg-amber-200/80 dark:bg-amber-900/60 flex items-center justify-center flex-shrink-0 text-amber-700 dark:text-amber-300">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-        </div>
-        <div class="space-y-1">
-          <h4 class="text-sm font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide">
-            Günün Altın YDS Tüyosu:
-          </h4>
-          <p id="homeDailyTipText" class="text-xs sm:text-sm text-amber-950/90 dark:text-amber-100 leading-relaxed font-medium">
-            "Zıtlık bağlaçlarında (Although, While, Even though) ana cümle ile yan cümlenin anlam kutuplarına (+ / -) dikkat edin. Bir taraf olumlu başarı anlatıyorsa diğer taraf kaçınılmaz olarak bir engel veya olumsuzluk anlatmalıdır."
-          </p>
+        <div id="weeklyLeagueList" class="space-y-2 text-xs">
+          <div class="text-gray-400 py-2">Lig sıralaması yükleniyor...</div>
         </div>
       </div>
 
-    </div>
+      <!-- Sınav Puanı & Eşdeğerlik Dönüştürücü -->
+      <div id="scoreConverterCard" class="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
+        <div>
+          <h3 class="text-base font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+            <span>Sınav Puanı &amp; Eşdeğerlik Dönüştürücü</span>
+          </h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">YDS, YÖKDİL, YDT Net, IELTS Band, TOEFL iBT ve PTE karşılıklarını anında gör</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="scoreConvSourceType" onchange="ydsApp.updateScoreConverterUI()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-gray-700 text-gray-900 dark:text-white outline-none">
+            <option value="yds">YDS / e-YDS (0-100)</option>
+            <option value="yokdil">YÖKDİL (0-100)</option>
+            <option value="ydt_net">YDT Net (0-80)</option>
+            <option value="ielts">IELTS Band (4.0-9.0)</option>
+            <option value="toefl">TOEFL iBT (0-120)</option>
+            <option value="pte">PTE Academic (10-90)</option>
+          </select>
+          <input type="number" step="0.5" id="scoreConvInput" value="70" oninput="ydsApp.updateScoreConverterUI()" class="w-28 px-3 py-2 rounded-xl text-sm font-black bg-slate-100 dark:bg-gray-700 text-gray-900 dark:text-white outline-none text-center" />
+        </div>
+        <div id="scoreConvOutputGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs">
+          <!-- JS ile doldurulacak -->
+        </div>
+      </div>
 
-    <!-- ==================== 2. KARNE & RAPOR EKRANI (REPORT VIEW) ==================== -->
-    <div id="reportView" class="hidden space-y-7 animate-in fade-in duration-300">
-      <!-- Üst Bar: Geri Dönüş -->
+      <!-- Üst Bar: Performans Karnesi -->
       <div class="flex items-center justify-end">
         <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-3 py-1 rounded-full flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -1104,6 +1191,49 @@
         </button>
       </div>
 
+      <!-- Ortak Soru Çözüm / Düello Oda Üst Çubuğu -->
+      <div id="duelModeBanner" class="hidden p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-violet-700 via-purple-700 to-fuchsia-700 text-white shadow-md flex flex-wrap items-center justify-between gap-3 border border-purple-400/30">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/20 flex items-center gap-2 shrink-0">
+            <span class="text-[10px] font-bold uppercase text-purple-200">Oda Kodu:</span>
+            <strong id="duelBannerCodeText" class="font-mono text-sm sm:text-base font-black tracking-widest text-amber-300">------</strong>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-black">Ortak Çözüm Odası</span>
+              <span id="duelBannerTimerText" class="font-mono text-xs font-black px-2 py-0.5 rounded-lg bg-white/15">00:00</span>
+            </div>
+            <p id="duelBannerPeersText" class="text-[11px] text-purple-100 truncate">Kodu arkadaşına gönder, aynı soruları birlikte çözün.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="ydsApp.copyActiveDuelCode()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-white/20 hover:bg-white/30 text-white transition inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Kopyala</span>
+          </button>
+          <button type="button" onclick="ydsApp.shareActiveDuelInvite()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-400 text-slate-950 hover:bg-amber-300 transition inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            <span>Davet Et</span>
+          </button>
+          <button type="button" onclick="ydsApp.openDuelRoomModalFromBanner()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition">Oda Durumu</button>
+          <button type="button" onclick="ydsApp.exitSpecialModeToStudy()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-black/25 hover:bg-black/40 text-white transition">Çık</button>
+        </div>
+      </div>
+
+      <!-- Özel Odak Modu Üst Çubuğu (2 Dk Seviye Teşhisi & 5 Soruluk Mikro Set) -->
+      <div id="specialSetBanner" class="hidden p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-md flex flex-wrap items-center justify-between gap-3 border border-emerald-400/30">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="specialSetBannerTitle" class="text-xs sm:text-sm font-black tracking-wide">Odak Çalışma Seti</span>
+            <span id="specialSetBannerCountPill" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20">1 / 5</span>
+          </div>
+          <p id="specialSetBannerSub" class="text-[11px] text-emerald-100">Filtreler bu set boyunca kilitlidir • Tüm soruları bitirince karne açılır.</p>
+        </div>
+        <button type="button" onclick="ydsApp.exitSpecialModeToStudy()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition shrink-0">
+          Setten Çık
+        </button>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
       <!-- Sol Bölüm: Soru Kartı ve Çözüm Bölümü (8 Kolon) -->
@@ -1248,6 +1378,18 @@
             
             <!-- Anında Değerlendirme Bildirimi -->
             <div id="answerFeedbackBanner"></div>
+
+            <!-- Ortak Çözüm Odası: Arkadaşlarının Bu Sorudaki Canlı Cevapları -->
+            <div id="duelQuestionPeersCard" class="hidden p-4 rounded-2xl bg-violet-50/90 dark:bg-violet-950/35 border border-violet-200 dark:border-violet-800/70 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-xs font-black uppercase tracking-wider text-violet-800 dark:text-violet-300 flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <span>Odadaki Arkadaşlarının Seçimleri (Canlı)</span>
+                </h4>
+                <button type="button" onclick="ydsApp.refreshDuelRoomState()" class="text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:underline">Yenile</button>
+              </div>
+              <div id="duelQuestionPeersList" class="space-y-1.5 text-xs"></div>
+            </div>
 
             <!-- Akıllı Süre Duraklatıldı Bildirimi (Kullanıcıya sürenin durduğunu açıklar) -->
             <div id="explanationTimerNotice" class="p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3 text-xs font-medium">
@@ -2159,7 +2301,7 @@
         <!-- Uygulama Bilgisi -->
         <div class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 text-xs text-gray-500 dark:text-gray-400 space-y-1">
           <p class="font-bold text-gray-700 dark:text-gray-200">ExamGo Platformu</p>
-          <p>Sürüm: <strong>1.4.0</strong> • App Store &amp; Google Play Store Sürümü</p>
+          <p>Sürüm: <strong>2.0.0</strong> • App Store &amp; Google Play Store Sürümü</p>
           <p>YDS Formatında Özgün Soru Bankası, Akıllı Süre ve Kişiselleştirilmiş Karne Sistemi.</p>
         </div>
 
@@ -2307,11 +2449,14 @@
   <!-- Günün Sorusu Modalı -->
   <div id="dailyQuestionModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 hidden animate-in fade-in duration-200" style="touch-action: none; overscroll-behavior: contain;">
     <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-lg p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col max-h-[90vh]" style="touch-action: auto; overscroll-behavior: contain;">
-      <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-100 dark:border-gray-700">
-        <h3 class="font-extrabold text-lg sm:text-xl text-gray-900 dark:text-white flex items-center gap-2">
-          <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          <span>Günün Sorusu</span>
-        </h3>
+      <div class="flex justify-between items-center mb-3 pb-3 border-b border-gray-100 dark:border-gray-700">
+        <div>
+          <h3 class="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Günün Gerçek Çıkmış Sorusu</span>
+          </h3>
+          <p class="text-[11px] text-gray-500 dark:text-gray-400">Orijinal ÖSYM arşivi • Bugün ücretsiz, son 7 gün video/Pro ile açılır</p>
+        </div>
         <div class="flex items-center gap-2">
           <button id="dailyQStatsBadge" type="button" onclick="ydsApp.showDailyQuestionStatsTooltip(event)" class="hidden cursor-pointer select-none inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition active:scale-95 shadow-2xs" title="Topluluk Soru İstatistiği">
             <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -2322,6 +2467,8 @@
           </button>
         </div>
       </div>
+      <!-- Son 7 Gün Arşivi Seçici Şerit -->
+      <div id="dailyArchiveStrip" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 border-b border-gray-100 dark:border-gray-700/70"></div>
       <div id="dailyQuestionContent" class="overflow-y-auto space-y-4 flex-1 pr-1 custom-scrollbar" style="overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;">
         <!-- İçerik JS ile doldurulacak -->
       </div>
@@ -2549,6 +2696,62 @@
     </div>
   </div>
 
+  <!-- 10B. Seviye Teşhisi & 5 Soruluk Mikro Set Sonuç Modalı -->
+  <div id="specialResultModal" class="fixed inset-0 z-[175] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs hidden animate-in fade-in duration-200">
+    <div class="bg-white dark:bg-gray-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
+        <div>
+          <span id="specialResultBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">SEVİYE TEŞHİSİ</span>
+          <h3 id="specialResultTitle" class="text-lg font-black text-gray-900 dark:text-white mt-1">Seviye Teşhis Karnesi</h3>
+          <p id="specialResultSub" class="text-xs text-gray-500 dark:text-gray-400">Analiz tamamlandı</p>
+        </div>
+        <button type="button" onclick="ydsApp.closeSpecialResultModal()" class="p-2 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-indigo-700 text-white text-center space-y-1 shadow-md">
+        <span id="specialResultMetricLabel" class="text-[11px] font-bold uppercase tracking-wider text-emerald-100 block">Tahmini Puanın</span>
+        <div id="specialResultBigMetric" class="text-3xl font-black text-white">70 Puan</div>
+        <span id="specialResultBandBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 text-amber-300">Orta-İleri</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60">
+          <span class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300 block">Doğru</span>
+          <span id="specialResultCorrect" class="text-xl font-black text-emerald-600 dark:text-emerald-400">0</span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200/70 dark:border-rose-800/60">
+          <span class="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300 block">Yanlış</span>
+          <span id="specialResultWrong" class="text-xl font-black text-rose-600 dark:text-rose-400">0</span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-800/60">
+          <span class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300 block">Kazanılan</span>
+          <span id="specialResultXp" class="text-xl font-black text-amber-600 dark:text-amber-400">+25 XP</span>
+        </div>
+      </div>
+
+      <div id="specialResultAdviceBox" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 text-xs text-gray-700 dark:text-gray-200 leading-relaxed">
+        Hedef odaklı öneri burada görünür.
+      </div>
+
+      <div class="space-y-2">
+        <button type="button" id="specialResultPrimaryBtn" onclick="ydsApp.runSpecialResultPrimaryAction()" class="w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md active:scale-95 transition">
+          Önerilen Adıma Geç →
+        </button>
+        <button type="button" onclick="ydsApp.shareSpecialResult()" class="w-full py-2.5 px-4 rounded-2xl font-extrabold text-xs bg-emerald-600 hover:bg-emerald-700 text-white transition">
+          Sonucumu Paylaş
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="ydsApp.closeSpecialResultModal()" class="py-2.5 px-3 rounded-xl font-bold text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+            Soruları İncele
+          </button>
+          <button type="button" onclick="ydsApp.closeSpecialResultModal(); ydsApp.exitSpecialModeToStudy();" class="py-2.5 px-3 rounded-xl font-bold text-xs bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+            Çalış Merkezine Dön
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 11. Bağlaç, Edat & Phrasal Verb Hızlı Kamp Rehberi Modalı -->
   <div id="grammarCampModal" class="fixed inset-0 z-[165] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs hidden animate-in fade-in duration-200">
     <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col relative z-10 overflow-hidden border border-gray-200 dark:border-gray-700">
@@ -2630,7 +2833,9 @@
     <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-gray-700 space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0 text-xl">⭐</div>
+          <div class="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
+            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          </div>
           <div>
             <h3 id="softReviewTitle" class="text-base font-black text-gray-900 dark:text-white leading-snug">ExamGo ile YDS hazırlığın nasıl gidiyor?</h3>
             <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Geri bildirimin uygulamayı senin için daha iyi yapmamıza yardımcı olur.</p>
@@ -2640,11 +2845,259 @@
       </div>
       <div class="grid grid-cols-2 gap-2.5 pt-1">
         <button type="button" onclick="ydsApp.handleSoftReviewFeedback()" class="py-2.5 px-3 rounded-2xl text-xs font-bold border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition">Geliştirilebilir</button>
-        <button type="button" onclick="ydsApp.handleSoftReviewPositive()" class="py-2.5 px-3 rounded-2xl text-xs font-black bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-sm transition active:scale-95">Harika Gidiyor! ⭐</button>
+        <button type="button" onclick="ydsApp.handleSoftReviewPositive()" class="py-2.5 px-3 rounded-2xl text-xs font-black bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-sm transition active:scale-95">Harika Gidiyor</button>
       </div>
     </div>
   </dialog>
 
+  <!-- 5 Sekmeli Sabit Mobil Alt Menü -->
+  <nav id="bottomTabBar" aria-label="Ana Gezinme" class="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 shadow-lg px-2 py-1">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+      <button type="button" id="tabBtn_today" onclick="ydsApp.switchMainTab('today')" aria-current="page" class="bottom-tab-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span>Bugün</span>
+      </button>
+      <button type="button" id="tabBtn_study" onclick="ydsApp.switchMainTab('study')" class="bottom-tab-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span>Çalış</span>
+      </button>
+      <button type="button" id="tabBtn_vocab" onclick="ydsApp.switchMainTab('vocab')" class="bottom-tab-btn relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        <span>Kelime</span>
+        <span id="bottomTabSrsBadge" class="hidden absolute top-1 right-3 px-1 min-w-[16px] h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
+      </button>
+      <button type="button" id="tabBtn_search" onclick="ydsApp.switchMainTab('search')" class="bottom-tab-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <span>Ara</span>
+      </button>
+      <button type="button" id="tabBtn_profile" onclick="ydsApp.switchMainTab('profile')" class="bottom-tab-btn">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span>Profil</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 12. 3 Adımlı Akıllı Onboarding Diyaloğu -->
+  <dialog id="onboardingDialog" aria-labelledby="onboardingTitle" class="rounded-3xl p-0 bg-transparent max-w-lg w-[94vw] backdrop:bg-black/65 backdrop:backdrop-blur-xs m-auto shadow-2xl">
+    <div class="bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-200 dark:border-gray-700 space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Kişisel Plan • 30 Sn</span>
+        <button type="button" onclick="ydsApp.skipOnboarding()" class="text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">Geç</button>
+      </div>
+      <div>
+        <h3 id="onboardingTitle" class="text-lg sm:text-xl font-black text-gray-900 dark:text-white">Hangi İngilizce Sınavına Hazırlanıyorsun?</h3>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Kelime paketleri, puanlama ve günlük görevlerin seçtiğin sınava göre özelleşir.</p>
+      </div>
+      <div id="onboardingExamGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <div>
+          <label class="text-[11px] font-bold text-gray-600 dark:text-gray-300 block mb-1">Adın (isteğe bağlı)</label>
+          <input type="text" id="onboardingNameInput" maxlength="25" placeholder="Örn: Enes" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white font-bold outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-gray-600 dark:text-gray-300 block mb-1">Günlük Hedef</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="ydsApp.selectOnboardingGoal(10)" id="onbGoal_10" class="py-2 rounded-xl text-xs font-extrabold border border-gray-200 dark:border-gray-600">5 dk</button>
+            <button type="button" onclick="ydsApp.selectOnboardingGoal(15)" id="onbGoal_15" class="py-2 rounded-xl text-xs font-extrabold border border-indigo-600 bg-indigo-600 text-white">10 dk</button>
+            <button type="button" onclick="ydsApp.selectOnboardingGoal(25)" id="onbGoal_25" class="py-2 rounded-xl text-xs font-extrabold border border-gray-200 dark:border-gray-600">20 dk</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+        <button type="button" onclick="ydsApp.completeOnboarding(true)" class="py-3 px-4 rounded-2xl text-xs sm:text-sm font-black bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md active:scale-95 transition">2 Dk Seviye Testi Yap</button>
+        <button type="button" id="onboardingSaveBtn" onclick="ydsApp.completeOnboarding(false)" class="py-3 px-4 rounded-2xl text-xs sm:text-sm font-black bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md active:scale-95 transition">Bugün Ekranına Başla →</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 13. Sınav Profili Değiştirme Modalı -->
+  <div id="examSwitcherModal" class="fixed inset-0 z-[175] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-gray-900 dark:text-white">Hedef Sınavını Seç</h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Tüm İngilizce sınavları tek uygulamada</p>
+        </div>
+        <button type="button" onclick="ydsApp.closeExamSwitcherModal()" class="p-2 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">&times;</button>
+      </div>
+      <div id="examSwitcherList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- 14. 60 Saniye Kelime Eşleştirme (Match Rush) Modalı -->
+  <div id="matchRushModal" class="fixed inset-0 z-[180] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="px-3 py-1 rounded-xl font-mono text-sm font-black bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300" id="matchRushTimerText">60s</span>
+          <div>
+            <h3 class="text-base font-black text-gray-900 dark:text-white">Kelime Eşleştirme</h3>
+            <p class="text-[11px] text-gray-500">Skor: <strong id="matchRushScoreText" class="text-indigo-600">0</strong> • Kombo: <strong id="matchRushComboText" class="text-emerald-600">x1</strong></p>
+          </div>
+        </div>
+        <button type="button" onclick="ydsApp.closeMatchRush()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">Kapat</button>
+      </div>
+      <div id="matchRushBoard" class="grid grid-cols-2 gap-3">
+        <div id="matchRushLeftCol" class="space-y-2"></div>
+        <div id="matchRushRightCol" class="space-y-2"></div>
+      </div>
+      <div id="matchRushSummary" class="hidden text-center space-y-4 py-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <h4 class="text-xl font-black text-gray-900 dark:text-white" id="matchRushEndTitle">Süre Doldu!</h4>
+        <p class="text-sm text-gray-600 dark:text-gray-300" id="matchRushEndDesc"></p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="ydsApp.startMatchRush()" class="py-3 rounded-2xl text-xs font-black bg-indigo-600 text-white">Tekrar Oyna</button>
+          <button type="button" onclick="ydsApp.shareMatchRushScore()" class="py-3 rounded-2xl text-xs font-black bg-amber-500 text-white">Skoru Paylaş</button>
+        </div>
+        <button type="button" onclick="ydsApp.closeMatchRush()" class="w-full py-2.5 rounded-2xl text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">Kelime Merkezine Dön</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 15. Arkadaşla Ortak Soru Çözüm & Oda Sistemi Modalı -->
+  <div id="duelModal" class="fixed inset-0 z-[180] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
+        <div>
+          <h3 class="text-lg font-black text-gray-900 dark:text-white">Ortak Çözüm &amp; Düello Odası</h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Oda kodu kur, arkadaşına gönder, aynı soruları çöz!</p>
+        </div>
+        <button type="button" onclick="ydsApp.closeDuelModal()" class="p-2 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 text-lg leading-none">&times;</button>
+      </div>
+
+      <!-- Görünüm 1: Oda Oluştur veya Odaya Katıl -->
+      <div id="duelSetupView" class="space-y-4">
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-gray-900/50 border border-gray-200/80 dark:border-gray-700 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black text-gray-700 dark:text-gray-200">Soru Sayısı</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="duelCountBtn_5" onclick="ydsApp.selectDuelCount(5)" class="px-3 py-1.5 rounded-xl text-xs font-black bg-violet-600 text-white">5 Soru</button>
+              <button type="button" id="duelCountBtn_10" onclick="ydsApp.selectDuelCount(10)" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600">10 Soru</button>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <label for="duelCategorySelect" class="text-xs font-black text-gray-700 dark:text-gray-200 block">Konu Seçimi</label>
+            <select id="duelCategorySelect" onchange="ydsApp.selectDuelCategory(this.value)" class="w-full px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white outline-none">
+              <option value="all">Karışık (Tüm Konular)</option>
+              <option value="Kelime Bilgisi">Kelime Bilgisi</option>
+              <option value="Dilbilgisi">Dilbilgisi &amp; Bağlaçlar</option>
+              <option value="Cloze Test">Cloze Test</option>
+              <option value="Cümle Tamamlama">Cümle Tamamlama</option>
+              <option value="Ceviri">Çeviri</option>
+              <option value="Okuma Anlama">Okuma Anlama</option>
+            </select>
+          </div>
+          <button type="button" onclick="ydsApp.createDuelRoomLobby()" class="w-full py-3.5 px-4 rounded-2xl text-sm font-black bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md active:scale-95 transition">
+            Oda Oluştur ve Oda Kodu Al
+          </button>
+        </div>
+
+        <div class="relative flex items-center py-0.5"><div class="flex-grow border-t border-gray-200 dark:border-gray-700"></div><span class="px-3 text-[11px] font-bold text-gray-400">VEYA ODA KODU İLE KATIL</span><div class="flex-grow border-t border-gray-200 dark:border-gray-700"></div></div>
+
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" id="duelCodeInput" maxlength="32" placeholder="6 Haneli Kod (Örn: 7B2C50)" class="flex-1 min-w-0 px-3 py-2.5 text-xs sm:text-sm uppercase font-mono font-black tracking-wider rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-violet-500" />
+            <button type="button" onclick="ydsApp.joinDuelFromInput()" class="px-4 py-2.5 rounded-xl text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white shrink-0">Odaya Katıl</button>
+          </div>
+          <p id="duelInputError" class="hidden text-[11px] font-bold text-rose-600 dark:text-rose-400"></p>
+        </div>
+
+        <div id="duelRecentRoomsBox" class="hidden space-y-2 pt-1">
+          <span class="text-[11px] font-black uppercase tracking-wider text-gray-400 block">Son Odalarım</span>
+          <div id="duelRecentRoomsList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Görünüm 2: Oda Lobisi (Oda Kodu Gösterimi + Paylaşım + Katılımcılar) -->
+      <div id="duelLobbyView" class="hidden space-y-4">
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-violet-700 via-purple-700 to-indigo-800 text-white text-center space-y-2 shadow-md">
+          <span class="text-[10px] font-black uppercase tracking-wider text-purple-200 block">ODA KODUNUZ HAZIR • ARKADAŞINA GÖNDER</span>
+          <div id="duelLobbyCodeText" class="text-3xl sm:text-4xl font-mono font-black tracking-[0.2em] text-amber-300 select-all">------</div>
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
+            <span id="duelLobbyMetaText" class="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-white/15 text-white">5 Soru • Karışık</span>
+            <span id="duelCloudSyncBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 text-emerald-100">Buluta Bağlanıyor...</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="duelCopyCodeBtn" onclick="ydsApp.copyActiveDuelCode()" class="py-2.5 px-3 rounded-xl text-xs font-black bg-slate-100 dark:bg-gray-700 hover:bg-slate-200 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 transition inline-flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Kodu Kopyala</span>
+          </button>
+          <button type="button" onclick="ydsApp.shareActiveDuelInvite()" class="py-2.5 px-3 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            <span>Arkadaşa Gönder</span>
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-gray-800 dark:text-gray-200">Odadaki Katılımcılar</span>
+            <button type="button" onclick="ydsApp.refreshDuelRoomState()" class="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Yenile</span>
+            </button>
+          </div>
+          <div id="duelLobbyParticipantsList" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <p class="text-[11px] text-gray-500 dark:text-gray-400 text-center leading-relaxed">
+          Arkadaşın oda kodunu şimdi veya sonradan girebilir; ikiniz de aynı soruları çözer ve işaretlediğiniz şıkları canlı görürsünüz.
+        </p>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="ydsApp.showDuelModalView('setup')" class="px-4 py-3 rounded-2xl text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">← Geri</button>
+          <button type="button" onclick="ydsApp.beginActiveDuelQuestions()" class="flex-1 py-3 px-4 rounded-2xl text-sm font-black bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md active:scale-95 transition">
+            Soruları Çözmeye Başla →
+          </button>
+        </div>
+      </div>
+
+      <!-- Görünüm 3: Oda Skor Tablosu & Canlı Sonuç -->
+      <div id="duelScoreboardView" class="hidden space-y-4">
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-violet-700 via-purple-700 to-indigo-800 text-white text-center space-y-1.5 shadow-md">
+          <div class="flex items-center justify-center gap-2">
+            <span class="text-[10px] font-black uppercase tracking-wider text-purple-200">ODA KODU:</span>
+            <span id="duelResultRoomCode" class="font-mono text-sm font-black text-amber-300 tracking-widest">------</span>
+          </div>
+          <h4 id="duelResultHeadline" class="text-lg font-black text-white">Oda Tamamlandı!</h4>
+          <p id="duelResultSubtext" class="text-xs text-purple-100">0 / 5 Doğru</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-gray-800 dark:text-gray-200">Canlı Oda Sıralaması</span>
+            <button type="button" onclick="ydsApp.refreshDuelRoomState()" class="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Skorları Yenile</span>
+            </button>
+          </div>
+          <div id="duelScoreboardList" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="ydsApp.copyActiveDuelCode()" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 inline-flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Kodu Kopyala</span>
+          </button>
+          <button type="button" onclick="ydsApp.shareDuelScorecard()" class="py-2.5 px-3 rounded-xl text-xs font-black bg-emerald-600 text-white inline-flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            <span>Sonucu Gönder</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="ydsApp.closeDuelModal()" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">Soruları İncele</button>
+          <button type="button" onclick="ydsApp.showDuelModalView('setup')" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">Yeni Oda</button>
+          <button type="button" onclick="ydsApp.closeDuelModal(); ydsApp.exitSpecialModeToStudy();" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">Çalış Merkezi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="exam-profiles.js"></script>
   <script src="analytics-service.js"></script>
   <script src="growth-service.js"></script>
   <script src="question-stats-service.js"></script>

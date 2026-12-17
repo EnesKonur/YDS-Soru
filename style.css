@@ -1,9 +1,8 @@
-/* Modern YDS Platform Stilleri */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&display=swap');
+/* Modern YDS & Dil Sınavları Platformu Stilleri (Offline-First) */
 
 :root {
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  --font-serif: 'Merriweather', Georgia, Cambria, serif;
+  --font-serif: 'Merriweather', Georgia, Cambria, 'Times New Roman', serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -21,6 +20,33 @@ html {
   font-size: calc(100% * var(--app-font-scale, 1));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: var(--safe-bottom);
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* Tüm ekran boyutları için evrensel modal ve diyalog otomatik ölçeklendirme */
+main {
+  padding-bottom: calc(6.5rem + var(--ad-banner-height, 0px) + var(--safe-bottom, 0px)) !important;
+}
+
+:where([id$="Modal"]:not(#questionNoteDrawer)) {
+  padding-bottom: calc(0.75rem + var(--ad-banner-height, 0px) + var(--safe-bottom, 0px));
+}
+
+:where([id$="Modal"]:not(#questionNoteDrawer) > div),
+dialog {
+  max-height: calc(100dvh - 1.5rem - var(--ad-banner-height, 0px) - var(--safe-top, 0px) - var(--safe-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @media (max-width: 420px) {
@@ -30,19 +56,15 @@ html {
   .rounded-3xl {
     border-radius: 1.25rem !important;
   }
+  :where([id$="Modal"] > div) {
+    padding: 1rem !important;
+  }
 }
 
 @media (max-width: 360px) {
   .grid {
     gap: 0.5rem !important;
   }
-}
-
-body {
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
-  padding-bottom: var(--safe-bottom);
 }
 
 /* iOS Çentik / Dynamic Island Uyumu */
@@ -642,7 +664,77 @@ header {
 }
 
 #premiumNudgeBar {
-  bottom: calc(var(--ad-banner-height, 60px) + var(--safe-bottom, 0px) + 12px);
+  bottom: calc(var(--ad-banner-height, 0px) + var(--safe-bottom, 0px) + 74px);
+}
+
+/* =========================================
+   V2: MOBİL ALT MENÜ, DIALOG & PERFORMANS
+   ========================================= */
+#bottomTabBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--ad-banner-height, 0px);
+  padding-bottom: var(--safe-bottom, 0px);
+  z-index: 60;
+  transition: transform 0.22s ease, bottom 0.2s ease;
+}
+
+.bottom-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  transition: color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.dark .bottom-tab-btn {
+  color: #94a3b8;
+}
+
+.bottom-tab-btn[aria-current="page"] {
+  color: #4f46e5;
+  background-color: rgba(99, 102, 241, 0.1);
+  font-weight: 800;
+}
+
+.dark .bottom-tab-btn[aria-current="page"] {
+  color: #a5b4fc;
+  background-color: rgba(129, 140, 248, 0.16);
+}
+
+.bottom-tab-btn:active {
+  transform: scale(0.94);
+}
+
+/* Native <dialog> scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Ekran dışı yoğun listeler için akıllı render erteleme */
+.deferred-card-list {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
+}
+
+/* Kısaltılmış animasyon yardımcıları */
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.animate-pop-in {
+  animation: popIn 0.2s ease-out both;
 }
 
 

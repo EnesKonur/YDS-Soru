@@ -13,9 +13,11 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\jdk-17"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:Path = "$env:JAVA_HOME\bin;$env:LOCALAPPDATA\Programs\gradle-8.7\bin;$env:Path"
 
-# 2. Web Varlıklarını Güncelle
-Write-Host "[1/4] Web varlıkları 'www/' dizinine kopyalanıyor..." -ForegroundColor Yellow
-$webFiles = @('index.html', 'style.css', 'app.js', 'question-stats-service.js', 'analytics-service.js', 'growth-service.js', 'vocab-data.js', 'vocab-trainer.js', 'ad-service.js', 'app-ads.txt', 'questions.js', 'practice_questions.js', 'dictionary.js', 'pdf-parser.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacy_policy.html')
+# 2. Tailwind CSS Bundle Üret ve Web Varlıklarını Güncelle
+Write-Host "[1/4] Tailwind CSS derleniyor ve web varlıkları 'www/' dizinine kopyalanıyor..." -ForegroundColor Yellow
+npm run build:css
+if ($LASTEXITCODE -ne 0) { throw "Tailwind CSS build failed with exit code $LASTEXITCODE" }
+$webFiles = @('index.html', 'style.css', 'tailwind.bundle.css', 'exam-profiles.js', 'app.js', 'question-stats-service.js', 'analytics-service.js', 'growth-service.js', 'vocab-data.js', 'vocab-trainer.js', 'ad-service.js', 'app-ads.txt', 'questions.js', 'practice_questions.js', 'dictionary.js', 'pdf-parser.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacy_policy.html')
 foreach ($file in $webFiles) {
     Copy-Item -Path (Join-Path $root $file) -Destination (Join-Path $root "www") -Force
 }
