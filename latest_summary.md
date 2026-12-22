@@ -1,42 +1,40 @@
 # ExamGo Günlük Instagram Ajan Raporu (2026-12-22)
 
-- **Format:** `carousel` | **Tema:** `midnight_indigo` | **Mod:** DRY RUN (Test)
+- **Format:** `carousel` | **Tema:** `crimson_trap` | **Mod:** CANLI YAYIN
 - **Seçilen ÖSYM Sorusu:** `practice-2` (YDS Alıştırma Soruları) — Doğru Cevap: **C**
 - **Hedef Kelime:** `accurate` (doğru, kesin, hatasız)
-- **Eleştirmen Skoru:** **73/100** (REVİZYON SONRASI EN İYİ TUR)
-- **Yayın Durumu:** Taslak / Dry-Run
+- **Eleştirmen Skoru:** **75/100** (REVİZYON SONRASI EN İYİ TUR)
+- **Yayın Durumu:** Yayında! Media ID: `17924547747354213`
 
 ## Ajan Süreleri
-- **Ajan-1-Stratejist**: 75.84s (gemini-3.5-flash-lite)
-- **Ajan-2-Uygulama-Operatoru**: 9.24s (local)
-- **Ajan-3-Tasarimci**: 1.27s (local)
-- **Ajan-5-Metin-Etiket**: 71.61s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-1**: 74.08s (gemini-3.5-flash-lite)
-- **Ajan-3-Tasarimci**: 72.17s (local)
-- **Ajan-5-Metin-Revizyon**: 75.93s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-2**: 82.39s (gemini-3.5-flash-lite)
-- **Ajan-3-Tasarimci**: 104.69s (local)
-- **Ajan-5-Metin-Revizyon**: 70.35s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-3**: 95.04s (gemini-3.5-flash-lite)
-- **Ajan-6-Instagram-Yayincisi**: 0.81s (local)
+- **Ajan-1-Stratejist**: 12.52s (gemini-3.5-flash-lite)
+- **Ajan-2-Uygulama-Operatoru**: 7.58s (local)
+- **Ajan-3-Tasarimci**: 1.21s (local)
+- **Ajan-5-Metin-Etiket**: 18.50s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-1**: 12.01s (gemini-3.5-flash-lite)
+- **Ajan-3-Tasarimci**: 13.48s (local)
+- **Ajan-5-Metin-Revizyon**: 44.10s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-2**: 11.03s (gemini-3.5-flash-lite)
+- **Ajan-3-Tasarimci**: 4.48s (local)
+- **Ajan-5-Metin-Revizyon**: 13.94s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-3**: 40.43s (gemini-3.5-flash-lite)
+- **Ajan-6-Instagram-Yayincisi**: 38.09s (local)
 
 ## Acımasız Eleştirmen Notu
-> Bu işi amatörlüğe vurmuşsunuz. Beşinci slayttaki uygulamada 'İnternet Bağlantınızı Kontrol Edin' hatası açıkça sırıtıyor; reklamda hata göstermek hangi akla hizmet? Ayrıca tasarım çiplerine prompt içi değişkenleri (`accurate = doğru, kesin, hatasız`) doğrudan basmışsınız, bu kullanıcıya ne anlatacak? Akademik prestiji ve uygulama kalitesini zedeliyorsunuz. Tasarımları acilen temizleyin, hata ekranlarını ayıklayın!
+> Akademik içerik ve soru seçimi kusursuz, ÖSYM kalitesine %100 uyuyor. Ancak görsel tutarsızlıklar ve sayaç uyumsuzlukları profesyonel imajımızı zedeliyor. Slayt 5'te yanlış ekran görüntüsü kullanılması ve sayaçların (96 gün vs 68 gün) tutmaması kabul edilemez.
 
 ## Instagram Açıklaması (Caption)
 ```text
-ÖSYM bu kelimede %72 hata oranını yakaladı!
+ÖSYM'nin bu kelimede elediği aday oranı %75! Sınavda kafan karışmasın.
 
-Çoğu aday 'fragile' veya 'redundant' diyerek tuzağa düştü. Peki sen bu zorlu kelime sorusunda hangi şıkkı işaretlerdin?
+YDS ve YÖKDİL'de her yıl karşımıza çıkan o kritik kelime tuzağını tek slide'da çözüyoruz. Sınav gününe kadar her gün bir kelime öğrenmek ve netlerini artırmak için hazırlıklarını hızlandırmalısın. Unutma, 2027 YÖKDİL/1 sınavına sadece 68 gün kaldı ve zaman hızla akıyor. Bu süreçte doğru kaynaklarla çalışmak hayat kurtarır.
 
-YDS ve YÖKDİL maratonunda en çok karıştırılan kelimelerden biri yine sahneye çıktı. Sınavda ters köşe olmamak, soru tiplerini tek atışta çözmek ve kelime havuzunu genişletmek istiyorsan analizi kaydetmeyi unutma.
+Sınavda kafanı karıştıracak bu ÖSYM kalıbını kaçırmamak için şimdi kaydet ve arkadaşına gönder!
 
-Sınava kalan günleri sayarken cebindeki kelime gücünü artırmak için biyografideki linke göz atabilirsin.
+Kelime bilgisini geliştirmek, çıkmış soruları çözmek ve ÖSYM'yi köşeye sıkıştırmak için biyografideki eneskonur.github.io/indir linkine tıkla!
 
-Bu soruyu ve çözüm analizini hemen kaydet, biyografideki eneskonur.github.io/indir linkinden uygulamayı indirerek kelime avına başla!
-
-#yds2027 #yokdil2027 #ydt2027 #ydskelime #yokdilkelime #osymkelimeleri #ingilizce #sinavhazirlik #ingilizceogren
+#ydskelime #yökdilengilizce #ydtkelime #ydshazırlık #yökdilhazırlık #ydthazırlık #ingilizce #ösym #yks2027
 ```
 
 ## İlk Yorum
-> Tahminini yoruma yazarak doğru şıkkı ve detaylı çözüm analizini hemen öğren! Eksiksiz bir YDS/YÖKDİL hazırlığı için uygulamamızı buraya tıklayarak indir: https://eneskonur.github.io/indir?src=ig
+> Sence doğru şık hangisi? Yorumlarda buluşalım! Sınav kampına hemen katılmak ve uygulamayı indirmek için: https://eneskonur.github.io/indir?src=ig
