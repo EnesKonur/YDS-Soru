@@ -49,8 +49,23 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function buildModelChain(primaryModel) {
+  const rawFallbacks = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set([primaryModel, ...rawFallbacks]));
+}
+
+function isRetryableError(msg) {
+  return /503|429|500|502|504|high demand|overloaded|unavailable|rate limit|timeout|ECONNRESET|fetch failed/i.test(
+    String(msg || '')
+  );
+}
+
 /**
- * Calls the Gemini Interactions API with strict JSON schema structured output.
+ * Calls the Gemini Interactions API with strict JSON schema structured output
+ * and automatic model fallback on transient capacity spikes (503/429).
  */
 export async function runStructuredAgent({
   agentName,
@@ -59,7 +74,7 @@ export async function runStructuredAgent({
   input,
   schema,
   mockOutput,
-  retries = 3
+  retries = 2
 }) {
   const startedAt = Date.now();
 
@@ -78,49 +93,64 @@ export async function runStructuredAgent({
   }
 
   const client = getGeminiClient();
+  const modelChain = buildModelChain(model);
   let lastError = null;
 
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      const interaction = await client.interactions.create({
-        model,
-        system_instruction: systemInstruction,
-        input,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema
-        }
-      });
+  for (let mIdx = 0; mIdx < modelChain.length; mIdx++) {
+    const currentModel = modelChain[mIdx];
+    const attemptsForModel = mIdx === 0 ? retries : 2;
 
-      const rawText = interaction.output_text;
-      if (!rawText) {
-        throw new Error(`${agentName}: Gemini returned empty output_text (status=${interaction.status})`);
-      }
+    for (let attempt = 1; attempt <= attemptsForModel; attempt++) {
+      try {
+        const interaction = await client.interactions.create({
+          model: currentModel,
+          system_instruction: systemInstruction,
+          input,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema
+          }
+        });
 
-      const parsed = JSON.parse(stripJsonFences(rawText));
-      return {
-        data: parsed,
-        meta: {
-          agentName,
-          model,
-          interactionId: interaction.id,
-          durationMs: Date.now() - startedAt,
-          totalTokens: interaction.usage?.total_tokens ?? null,
-          mocked: false
+        const rawText = interaction.output_text;
+        if (!rawText) {
+          throw new Error(`${agentName}: Gemini returned empty output_text (status=${interaction.status})`);
         }
-      };
-    } catch (err) {
-      lastError = err;
-      const msg = String(err?.message || err);
-      console.warn(`[${agentName}] Attempt ${attempt}/${retries} failed: ${msg}`);
-      if (attempt < retries) {
-        await sleep(1500 * attempt);
+
+        const parsed = JSON.parse(stripJsonFences(rawText));
+        if (mIdx > 0) {
+          console.log(`[${agentName}] Fallback succeeded using ${currentModel}.`);
+        }
+        return {
+          data: parsed,
+          meta: {
+            agentName,
+            model: currentModel,
+            interactionId: interaction.id,
+            durationMs: Date.now() - startedAt,
+            totalTokens: interaction.usage?.total_tokens ?? null,
+            mocked: false
+          }
+        };
+      } catch (err) {
+        lastError = err;
+        const msg = String(err?.message || err);
+        console.warn(`[${agentName}] Model=${currentModel} Attempt ${attempt}/${attemptsForModel} failed: ${msg}`);
+        if (!isRetryableError(msg)) {
+          break;
+        }
+        if (attempt < attemptsForModel) {
+          await sleep(2500 * attempt);
+        }
       }
+    }
+    if (mIdx < modelChain.length - 1) {
+      console.warn(`[${agentName}] Switching fallback model -> ${modelChain[mIdx + 1]}`);
     }
   }
 
-  throw new Error(`${agentName} failed after ${retries} attempts: ${lastError?.message || lastError}`);
+  throw new Error(`${agentName} failed across models [${modelChain.join(', ')}]: ${lastError?.message || lastError}`);
 }
 
 /**
