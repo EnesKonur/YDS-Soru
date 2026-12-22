@@ -1,0 +1,19 @@
+{
+  "name": "examgo-instagram-agent-studio",
+  "version": "1.0.0",
+  "description": "6-Agent autonomous Instagram content studio for ExamGo (YDS/YÖKDİL/YDT)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node orchestrator.mjs",
+    "dry-run": "node orchestrator.mjs --dry-run",
+    "demo:carousel": "node orchestrator.mjs --dry-run --mock-ai --format=carousel",
+    "demo:single": "node orchestrator.mjs --dry-run --mock-ai --format=single",
+    "demo:reel": "node orchestrator.mjs --dry-run --mock-ai --format=reel",
+    "refresh-token": "node scripts/refresh-ig-token.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "puppeteer": "^25.10.0"
+  }
+}

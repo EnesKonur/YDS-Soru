@@ -1,0 +1,123 @@
+name: Daily ExamGo Instagram Agents
+
+on:
+  schedule:
+    # 15:45 UTC = 18:45 Europe/Istanbul -> publishes right around 19:00 TRT
+    - cron: '45 15 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (generate & review everything without posting to Instagram)'
+        type: boolean
+        required: false
+        default: false
+      force_format:
+        description: 'Content format override'
+        type: choice
+        required: false
+        default: auto
+        options:
+          - auto
+          - carousel
+          - single
+          - reel
+      topic_hint:
+        description: 'Optional topic or word hint (e.g. although, phrasal verb)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  run-instagram-agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and Turkish fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-dejavu-core fonts-noto-color-emoji
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Studio dependencies
+        working-directory: instagram-agent-studio
+        run: npm install
+
+      - name: Restore persisted agent history from ig-studio-state branch
+        run: |
+          git config user.name "examgo-instagram-bot"
+          git config user.email "bot@examgo.local"
+          if git ls-remote --exit-code --heads origin ig-studio-state >/dev/null 2>&1; then
+            git fetch origin ig-studio-state
+            git show origin/ig-studio-state:published_history.json > instagram-agent-studio/state/published_history.json || true
+          fi
+
+      - name: Run 6-Agent Daily Content Pipeline
+        working-directory: instagram-agent-studio
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          GEMINI_CRITIC_MODEL: ${{ vars.GEMINI_CRITIC_MODEL || 'gemini-4-hydrogen' }}
+          GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_BASE: ${{ secrets.IG_API_BASE }}
+          IG_HANDLE: ${{ vars.IG_HANDLE || '@examgo_yds' }}
+          APP_CTA_URL: ${{ vars.APP_CTA_URL || 'https://eneskonur.github.io/indir?src=ig' }}
+          MEDIA_HOST: ${{ secrets.MEDIA_HOST || 'cloudinary' }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          GITHUB_PAGES_BASE_URL: ${{ secrets.GITHUB_PAGES_BASE_URL }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          FORCE_FORMAT: ${{ inputs.force_format || 'auto' }}
+          TOPIC_HINT: ${{ inputs.topic_hint || '' }}
+        run: node orchestrator.mjs
+
+      - name: Upload Generated Instagram Assets & Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: examgo-instagram-daily-output
+          path: instagram-agent-studio/output/
+          retention-days: 30
+
+      - name: Persist updated history to ig-studio-state branch (never touches main)
+        if: always()
+        run: |
+          TMP_STATE=$(mktemp -d)
+          cp instagram-agent-studio/state/published_history.json "$TMP_STATE/published_history.json"
+          if [ -d instagram-agent-studio/output ]; then
+            LATEST_DAY=$(ls -1 instagram-agent-studio/output | sort | tail -n 1 || true)
+            if [ -n "$LATEST_DAY" ] && [ -f "instagram-agent-studio/output/$LATEST_DAY/summary.md" ]; then
+              cp "instagram-agent-studio/output/$LATEST_DAY/summary.md" "$TMP_STATE/latest_summary.md"
+              cat "instagram-agent-studio/output/$LATEST_DAY/summary.md" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          if git ls-remote --exit-code --heads origin ig-studio-state >/dev/null 2>&1; then
+            git fetch origin ig-studio-state
+            git checkout --force -B ig-studio-state origin/ig-studio-state
+          else
+            git checkout --force --orphan ig-studio-state
+            git rm -rf --cached . >/dev/null 2>&1 || true
+          fi
+          cp "$TMP_STATE/published_history.json" ./published_history.json
+          if [ -f "$TMP_STATE/latest_summary.md" ]; then
+            cp "$TMP_STATE/latest_summary.md" ./latest_summary.md
+            git add published_history.json latest_summary.md
+          else
+            git add published_history.json
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(ig-studio): update daily state"
+            git push origin HEAD:ig-studio-state
+          fi
