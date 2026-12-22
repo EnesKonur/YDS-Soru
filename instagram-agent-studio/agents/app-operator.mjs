@@ -93,10 +93,14 @@ export async function runAppOperatorAgent({ brief, groundTruth, outputDir }) {
           }, targetWord);
           await wait(500);
         } else if (action === 'word_inspector') {
-          await page.evaluate(async (w) => {
+          await page.evaluate(async (w, fallbackW) => {
             window.ydsApp.switchMainTab('search');
             await window.ydsApp.openWordModal(w);
-          }, targetWord);
+            const meaning = (document.getElementById('modalWordMeaning')?.textContent || '').toLowerCase();
+            if (meaning.includes('internet') || meaning.includes('alınamadı') || meaning.includes('bulunamadı')) {
+              await window.ydsApp.openWordModal(fallbackW);
+            }
+          }, targetWord, groundTruth.wordInfo.word);
           await wait(450);
         } else if (action === 'question_unsolved') {
           await page.evaluate((exactQ) => {

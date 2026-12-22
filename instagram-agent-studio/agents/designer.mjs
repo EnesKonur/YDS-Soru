@@ -378,7 +378,6 @@ function buildFeedSlideHtml({ slide, totalSlides, theme, screenshotDataUri, ques
         ${!isQuestion ? `<p class="body-text" data-audit="text">${escapeHtml(slide.body)}</p>` : ''}
         <div class="chip-row">
           <span class="highlight-chip" data-audit="text">${escapeHtml(slide.highlight_chip)}</span>
-          ${wordInfo && (slide.role === 'app_proof' || slide.role === 'vocab_takeaway') ? `<span class="secondary-chip" data-audit="text">${escapeHtml(wordInfo.word)} = ${escapeHtml(wordInfo.tr)}</span>` : ''}
         </div>
       </div>
 

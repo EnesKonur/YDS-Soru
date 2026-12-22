@@ -50,7 +50,7 @@ function sleep(ms) {
 }
 
 function buildModelChain(primaryModel) {
-  const rawFallbacks = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite')
+  const rawFallbacks = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-4-hydrogen')
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
@@ -69,7 +69,7 @@ function isRetryableError(msg) {
  */
 export async function runStructuredAgent({
   agentName,
-  model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
+  model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   systemInstruction,
   input,
   schema,
