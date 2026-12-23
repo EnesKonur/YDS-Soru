@@ -15,15 +15,25 @@
       "targetWord": "comprehend",
       "mediaId": "18120748940020998",
       "score": 93
+    },
+    {
+      "date": "2026-12-23",
+      "format": "reel",
+      "questionId": "practice-8",
+      "targetWord": "adverse",
+      "mediaId": "17984264570915758",
+      "score": 93
     }
   ],
   "usedQuestionIds": [
     "practice-2",
-    "practice-10"
+    "practice-10",
+    "practice-8"
   ],
   "usedWords": [
     "accurate",
-    "comprehend"
+    "comprehend",
+    "adverse"
   ],
-  "lastUpdated": "2026-12-22T21:05:07.056Z"
+  "lastUpdated": "2026-12-23T20:56:38.945Z"
 }
