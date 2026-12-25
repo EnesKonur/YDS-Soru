@@ -31,19 +31,29 @@
       "targetWord": "adopt",
       "mediaId": "18038723930677599",
       "score": 93
+    },
+    {
+      "date": "2026-12-25",
+      "format": "single",
+      "questionId": "practice-23",
+      "targetWord": "capacity",
+      "mediaId": "17944073541123221",
+      "score": 90
     }
   ],
   "usedQuestionIds": [
     "practice-2",
     "practice-10",
     "practice-8",
-    "practice-14"
+    "practice-14",
+    "practice-23"
   ],
   "usedWords": [
     "accurate",
     "comprehend",
     "adverse",
-    "adopt"
+    "adopt",
+    "capacity"
   ],
-  "lastUpdated": "2026-12-24T20:54:28.101Z"
+  "lastUpdated": "2026-12-25T20:54:41.050Z"
 }
