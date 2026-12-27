@@ -1,38 +1,40 @@
-# ExamGo Günlük Instagram Ajan Raporu (2026-12-25)
+# ExamGo Günlük Instagram Ajan Raporu (2026-12-27)
 
-- **Format:** `single` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
-- **Seçilen ÖSYM Sorusu:** `practice-23` (YDS Alıştırma Soruları) — Doğru Cevap: **A**
-- **Hedef Kelime:** `capacity` (kapasite, yetenek, hacim)
-- **Eleştirmen Skoru:** **90/100** (ONAYLANDI)
-- **Yayın Durumu:** Yayında! Media ID: `17944073541123221`
+- **Format:** `carousel` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
+- **Seçilen ÖSYM Sorusu:** `practice-34` (YDS Alıştırma Soruları) — Doğru Cevap: **D**
+- **Hedef Kelime:** `disaster` (felaket, afet)
+- **Eleştirmen Skoru:** **75/100** (REVİZYON SONRASI EN İYİ TUR)
+- **Yayın Durumu:** Yayında! Media ID: `17922367350490852`
 
 ## Ajan Süreleri
-- **Ajan-1-Stratejist**: 7.64s (gemini-3.5-flash-lite)
-- **Ajan-2-Uygulama-Operatoru**: 7.24s (local)
-- **Ajan-3-Tasarimci**: 0.49s (local)
-- **Ajan-5-Metin-Etiket**: 6.11s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-1**: 4.98s (gemini-3.5-flash-lite)
-- **Ajan-6-Instagram-Yayincisi**: 18.88s (local)
+- **Ajan-1-Stratejist**: 6.44s (gemini-3.5-flash-lite)
+- **Ajan-2-Uygulama-Operatoru**: 8.63s (local)
+- **Ajan-3-Tasarimci**: 1.21s (local)
+- **Ajan-5-Metin-Etiket**: 4.62s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-1**: 4.41s (gemini-3.5-flash-lite)
+- **Ajan-3-Tasarimci**: 5.69s (local)
+- **Ajan-5-Metin-Revizyon**: 5.27s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-2**: 4.80s (gemini-3.5-flash-lite)
+- **Ajan-3-Tasarimci**: 5.53s (local)
+- **Ajan-5-Metin-Revizyon**: 3.46s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-3**: 5.39s (gemini-3.5-flash-lite)
+- **Ajan-6-Instagram-Yayincisi**: 68.99s (local)
 
 ## Acımasız Eleştirmen Notu
-> Görsel yüksek kaliteli bir kanca ve kusursuz bir akademik doğruluk sunuyor. Telefon mock-up entegrasyonu ExamGo uygulamasının arayüzünü net bir şekilde yansıtıyor. Metinler telefondan kolayca okunabilir durumda. CTA ve açıklama kısımları hedef kitleyi harekete geçirmek için yeterince güçlü ve standartları karşılıyor.
+> Kurgu genel olarak iddialı ve tasarımı şık görünse de, akademik doğrulukta çok büyük bir çuvallama var. 'Deplete' kelimesini aratıp ekranda 'Disaster' kelimesinin kartını göstermek tam anlamıyla bir amatörlük ve güven sarsıcı bir hata. ÖSYM odaklı bir içerikte bu tarz veri eşleşmeme problemleri asla affedilmez. Sınava hazırlanan bir öğrenci bu hatayı gördüğü an uygulamayı ve içeriği ciddiye almayı bırakır. Görsel akış düzeltilmeli ve kelime kartı ile arama terimi yüzde yüz örtüşmelidir.
 
 ## Instagram Açıklaması (Caption)
 ```text
-ÖSYM bu soru tarzıyla binlerce adayı eziyor! Doğru cevabı bulabileceğini mi sanıyorsun?
+ÖSYM'nin Bu Kelime Oyununa Düşenler Sınavı Kaybediyor!
 
-Sınavda kafanı karıştıran o tuzak yapıyı tek bakışta çöz.
+YDS ve YÖKDİL'de her yıl en az adayların yanıldığı o gizli kelime tuzağını tek bakışta çöz. Özellikle deplete gibi kritik fiiller ve disaster gibi felaket senaryoları içeren çeldiriciler karşısında doğru kökü yakalamak sınavın kaderini belirler. Kaydırmalı gönderideki analizi incele, kelimenin kökünü ve ÖSYM'nin neleri hedeflediğini asla unutma.
 
-Bugünkü YDS soru çözümünde karşımıza çıkan yapı, aslında doğru analizi yapamadığımızda en çok puan kaybettiren kalıplardan biri. Cümledeki 'capacity' (kapasite, yetenek, hacim) kelimesini ve cümlenin genel akışını doğru okumak bu soruyu çözmenin anahtarı.
+2027 YÖKDİL/1'e 63 gün, YDS/1'e ise sadece 91 gün kaldı. Zaman daralıyor, eksik kelimeleri kapatmak için en doğru zaman bugündür.
 
-Ancak dur! Doğru şıkkı hemen burada söylemiyoruz. Sınav kaslarını çalıştırmak ve mantığını test etmek senin ellerinde.
+Sınavda kafanı karıştıracak bu kritik kelime ve çözüm taktiğini kaçırmamak için hemen kaydet, arkadaşına gönder ve biyografideki eneskonur.github.io/indir linkinden uygulamayı indir!
 
-Sınav gününe kadar her gün bir adım daha ileri gitmek, binlerce çıkmış soru analizine ve kelime çalışmasına tek tıkla ulaşmak için profilimizdeki bağlantıyı ziyaret edebilirsin.
-
-Sence doğru şık A mı, D mi? Cevabını yoruma yaz, tartışalım!
-
-#yds2027 #yökdil2027 #ydt2027 #ydsçalışmasoruları #ydskelime #ingilizcegramer #ösym #ingilizceöğreniyorum #sınavhazırlık
+#ydshazırlık #yökdildönemi #ydtkelimeleri #kelimebilgisi #ösymtarzı #yds2027 #ingilizce #sınavahazırlık #tayfa2027
 ```
 
 ## İlk Yorum
-> Doğru cevabı merak ediyorsan veya bu tarz yüzlerce özgün soruyu cebinde taşımak istiyorsan ExamGo uygulamasını hemen indir: https://eneskonur.github.io/indir?src=ig
+> Sence bu soru tarzında en büyük hata nerede yapılıyor? Tahminlerini yaz ve tüm ÖSYM kelime listelerini cebine taşımak için hemen https://eneskonur.github.io/indir?src=ig linkine tıkla!

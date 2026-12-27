@@ -39,6 +39,14 @@
       "targetWord": "capacity",
       "mediaId": "17944073541123221",
       "score": 90
+    },
+    {
+      "date": "2026-12-27",
+      "format": "carousel",
+      "questionId": "practice-34",
+      "targetWord": "disaster",
+      "mediaId": "17922367350490852",
+      "score": 75
     }
   ],
   "usedQuestionIds": [
@@ -46,14 +54,16 @@
     "practice-10",
     "practice-8",
     "practice-14",
-    "practice-23"
+    "practice-23",
+    "practice-34"
   ],
   "usedWords": [
     "accurate",
     "comprehend",
     "adverse",
     "adopt",
-    "capacity"
+    "capacity",
+    "disaster"
   ],
-  "lastUpdated": "2026-12-25T20:54:41.050Z"
+  "lastUpdated": "2026-12-27T20:06:26.896Z"
 }
