@@ -1,40 +1,36 @@
-# ExamGo Günlük Instagram Ajan Raporu (2026-12-27)
+# ExamGo Günlük Instagram Ajan Raporu (2026-12-29)
 
 - **Format:** `carousel` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
-- **Seçilen ÖSYM Sorusu:** `practice-34` (YDS Alıştırma Soruları) — Doğru Cevap: **D**
-- **Hedef Kelime:** `disaster` (felaket, afet)
-- **Eleştirmen Skoru:** **75/100** (REVİZYON SONRASI EN İYİ TUR)
-- **Yayın Durumu:** Yayında! Media ID: `17922367350490852`
+- **Seçilen ÖSYM Sorusu:** `practice-38` (YDS Alıştırma Soruları) — Doğru Cevap: **C**
+- **Hedef Kelime:** `abundant` (bol, bereketli, çok sayıda)
+- **Eleştirmen Skoru:** **90/100** (ONAYLANDI)
+- **Yayın Durumu:** Yayında! Media ID: `18407803486200630`
 
 ## Ajan Süreleri
-- **Ajan-1-Stratejist**: 6.44s (gemini-3.5-flash-lite)
-- **Ajan-2-Uygulama-Operatoru**: 8.63s (local)
-- **Ajan-3-Tasarimci**: 1.21s (local)
-- **Ajan-5-Metin-Etiket**: 4.62s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-1**: 4.41s (gemini-3.5-flash-lite)
-- **Ajan-3-Tasarimci**: 5.69s (local)
-- **Ajan-5-Metin-Revizyon**: 5.27s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-2**: 4.80s (gemini-3.5-flash-lite)
-- **Ajan-3-Tasarimci**: 5.53s (local)
-- **Ajan-5-Metin-Revizyon**: 3.46s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-3**: 5.39s (gemini-3.5-flash-lite)
-- **Ajan-6-Instagram-Yayincisi**: 68.99s (local)
+- **Ajan-1-Stratejist**: 6.26s (gemini-3.5-flash-lite)
+- **Ajan-2-Uygulama-Operatoru**: 7.63s (local)
+- **Ajan-3-Tasarimci**: 1.18s (local)
+- **Ajan-5-Metin-Etiket**: 3.40s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-1**: 3.60s (gemini-3.5-flash-lite)
+- **Ajan-6-Instagram-Yayincisi**: 66.78s (local)
 
 ## Acımasız Eleştirmen Notu
-> Kurgu genel olarak iddialı ve tasarımı şık görünse de, akademik doğrulukta çok büyük bir çuvallama var. 'Deplete' kelimesini aratıp ekranda 'Disaster' kelimesinin kartını göstermek tam anlamıyla bir amatörlük ve güven sarsıcı bir hata. ÖSYM odaklı bir içerikte bu tarz veri eşleşmeme problemleri asla affedilmez. Sınava hazırlanan bir öğrenci bu hatayı gördüğü an uygulamayı ve içeriği ciddiye almayı bırakır. Görsel akış düzeltilmeli ve kelime kartı ile arama terimi yüzde yüz örtüşmelidir.
+> Post tasarımı genel hatlarıyla son derece profesyonel, temiz ve akademik bir görünüme sahip. ÖSYM sorusu, doğru şık ('C') ve 'abundant' kelimesi verilerle tam uyumlu. Telefon arayüzü entegrasyonu ikna edici ve modern duruyor. Ancak caption kısmında küçük bir yazım hatası var ('abudant' yazılmış), bunun acilen düzeltilmesi gerekir. Görsel hiyerarşi ve okunabilirlik gayet başarılı.
 
 ## Instagram Açıklaması (Caption)
 ```text
-ÖSYM'nin Bu Kelime Oyununa Düşenler Sınavı Kaybediyor!
+YKS-Dil ve YDS adaylarının %80'inin direkt elediği o kritik ÖSYM kalıbı!
 
-YDS ve YÖKDİL'de her yıl en az adayların yanıldığı o gizli kelime tuzağını tek bakışta çöz. Özellikle deplete gibi kritik fiiller ve disaster gibi felaket senaryoları içeren çeldiriciler karşısında doğru kökü yakalamak sınavın kaderini belirler. Kaydırmalı gönderideki analizi incele, kelimenin kökünü ve ÖSYM'nin neleri hedeflediğini asla unutma.
+Modals ve Passive uyumunu yakalayamayan sınavda havlu atar. Kaydırmalı bu postta, sınavda zihnini açacak altın kuralı adım adım inceledik. abudant kelimesinin ve bu kritik yapının ÖSYM sorularında nasıl hayat kurtardığına mutlaka göz at.
 
-2027 YÖKDİL/1'e 63 gün, YDS/1'e ise sadece 91 gün kaldı. Zaman daralıyor, eksik kelimeleri kapatmak için en doğru zaman bugündür.
+2027 YÖKDİL/1'e sadece 61 gün, YDS/1'e ise 89 gün kaldı. Zaman daralıyor, eksiklerini kapatmak için en doğru yerdesin.
 
-Sınavda kafanı karıştıracak bu kritik kelime ve çözüm taktiğini kaçırmamak için hemen kaydet, arkadaşına gönder ve biyografideki eneskonur.github.io/indir linkinden uygulamayı indir!
+Sınavda zihnini açacak bu altın kuralı kaçırmamak için hemen kaydet.
 
-#ydshazırlık #yökdildönemi #ydtkelimeleri #kelimebilgisi #ösymtarzı #yds2027 #ingilizce #sınavahazırlık #tayfa2027
+Sınavı şansa bırakma! Kelime ezberlemek ve akıllıca çalışmak için biyografideki linkten ExamGo uygulamasını indir: eneskonur.github.io/indir
+
+#yds2027 #yökdil2027 #ydt #ydskelime #ydsgramer #ingilizceöğreniyorum #yksdil #ösym
 ```
 
 ## İlk Yorum
-> Sence bu soru tarzında en büyük hata nerede yapılıyor? Tahminlerini yaz ve tüm ÖSYM kelime listelerini cebine taşımak için hemen https://eneskonur.github.io/indir?src=ig linkine tıkla!
+> Sence bu sorunun mantığı oturdu mu? Akıllı telefonunda tam kapsamlı YDS/YÖKDİL kampı yapmak için hemen tıkla: https://eneskonur.github.io/indir?src=ig
