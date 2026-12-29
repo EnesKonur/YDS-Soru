@@ -55,6 +55,14 @@
       "targetWord": "abundant",
       "mediaId": "18407803486200630",
       "score": 90
+    },
+    {
+      "date": "2026-12-30",
+      "format": "reel",
+      "questionId": "practice-43",
+      "targetWord": "breakthrough",
+      "mediaId": "18086288906725022",
+      "score": 93
     }
   ],
   "usedQuestionIds": [
@@ -64,7 +72,8 @@
     "practice-14",
     "practice-23",
     "practice-34",
-    "practice-38"
+    "practice-38",
+    "practice-43"
   ],
   "usedWords": [
     "accurate",
@@ -73,7 +82,8 @@
     "adopt",
     "capacity",
     "disaster",
-    "abundant"
+    "abundant",
+    "breakthrough"
   ],
-  "lastUpdated": "2026-12-29T00:20:28.776Z"
+  "lastUpdated": "2026-12-29T21:57:48.227Z"
 }

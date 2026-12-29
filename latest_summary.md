@@ -1,36 +1,32 @@
-# ExamGo Günlük Instagram Ajan Raporu (2026-12-29)
+# ExamGo Günlük Instagram Ajan Raporu (2026-12-30)
 
-- **Format:** `carousel` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
-- **Seçilen ÖSYM Sorusu:** `practice-38` (YDS Alıştırma Soruları) — Doğru Cevap: **C**
-- **Hedef Kelime:** `abundant` (bol, bereketli, çok sayıda)
-- **Eleştirmen Skoru:** **90/100** (ONAYLANDI)
-- **Yayın Durumu:** Yayında! Media ID: `18407803486200630`
+- **Format:** `reel` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
+- **Seçilen ÖSYM Sorusu:** `practice-43` (YDS Alıştırma Soruları) — Doğru Cevap: **E**
+- **Hedef Kelime:** `breakthrough` (büyük buluş, çığır açan gelişme)
+- **Eleştirmen Skoru:** **93/100** (ONAYLANDI)
+- **Yayın Durumu:** Yayında! Media ID: `18086288906725022`
 
 ## Ajan Süreleri
-- **Ajan-1-Stratejist**: 6.26s (gemini-3.5-flash-lite)
-- **Ajan-2-Uygulama-Operatoru**: 7.63s (local)
-- **Ajan-3-Tasarimci**: 1.18s (local)
-- **Ajan-5-Metin-Etiket**: 3.40s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-1**: 3.60s (gemini-3.5-flash-lite)
-- **Ajan-6-Instagram-Yayincisi**: 66.78s (local)
+- **Ajan-1-Stratejist**: 6.55s (gemini-3.5-flash-lite)
+- **Ajan-2-Uygulama-Operatoru**: 7.87s (local)
+- **Ajan-3-Tasarimci**: 23.93s (local)
+- **Ajan-5-Metin-Etiket**: 5.11s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-1**: 5.17s (gemini-3.5-flash-lite)
+- **Ajan-6-Instagram-Yayincisi**: 39.50s (local)
 
 ## Acımasız Eleştirmen Notu
-> Post tasarımı genel hatlarıyla son derece profesyonel, temiz ve akademik bir görünüme sahip. ÖSYM sorusu, doğru şık ('C') ve 'abundant' kelimesi verilerle tam uyumlu. Telefon arayüzü entegrasyonu ikna edici ve modern duruyor. Ancak caption kısmında küçük bir yazım hatası var ('abudant' yazılmış), bunun acilen düzeltilmesi gerekir. Görsel hiyerarşi ve okunabilirlik gayet başarılı.
+> The visual hierarchy is clean and the smartphone framing looks professional. The ÖSYM question alignment is mathematically and linguistically flawless. The caption creates strong urgency and properly weaves in the required keyword breakthrough. A few minor polish adjustments on the UI text readability inside the phone frame would push this to absolute perfection.
 
 ## Instagram Açıklaması (Caption)
 ```text
-YKS-Dil ve YDS adaylarının %80'inin direkt elediği o kritik ÖSYM kalıbı!
+ÖSYM bu ters köşe bağlaç sorusunda adayların yüzde 80'ini avladı!
 
-Modals ve Passive uyumunu yakalayamayan sınavda havlu atar. Kaydırmalı bu postta, sınavda zihnini açacak altın kuralı adım adım inceledik. abudant kelimesinin ve bu kritik yapının ÖSYM sorularında nasıl hayat kurtardığına mutlaka göz at.
+YDS ve YÖKDİL'de zıtlık bağlaçları her zaman en büyük çeldiricileri barındırır. Bu soruda da adayların büyük kısmı neden-sonuç ilişkisi ararken tuzağa düştü ve doğru cevabı kaçırdı. Çeviri yaparken sadece kelime bazlı ilerlemek ÖSYM sınavlarında maalesef yetersiz kalıyor. Cümleler arası anlam bütünlüğünü yakalamak ve 'breakthrough' gibi kritik YDS kelimelerini sorularda anında avlayabilmek için bu analizi dikkatle incele. Sınava sayılı günler kala bu tarz tuzakları erkenden fark etmek netlerini doğrudan yukarı taşıyacak.
 
-2027 YÖKDİL/1'e sadece 61 gün, YDS/1'e ise 89 gün kaldı. Zaman daralıyor, eksiklerini kapatmak için en doğru yerdesin.
+Sınavda bu tarz çeldiricilere düşmemek ve kelime ezberini hızlandırmak için profildeki biyografide yer alan eneskonur.github.io/indir linkinden ExamGo uygulamasını indir, bu gönderiyi KAYDETmeyi ve arkadaşına göndermeyi unutma!
 
-Sınavda zihnini açacak bu altın kuralı kaçırmamak için hemen kaydet.
-
-Sınavı şansa bırakma! Kelime ezberlemek ve akıllıca çalışmak için biyografideki linkten ExamGo uygulamasını indir: eneskonur.github.io/indir
-
-#yds2027 #yökdil2027 #ydt #ydskelime #ydsgramer #ingilizceöğreniyorum #yksdil #ösym
+#yds2027 #yokdil2027 #ydt #ydskelime #osymtuzaklari #englishgrammar #ingilizcehazirlik #sinavhazirlik #yks2027 #ingilizceogreniyorum
 ```
 
 ## İlk Yorum
-> Sence bu sorunun mantığı oturdu mu? Akıllı telefonunda tam kapsamlı YDS/YÖKDİL kampı yapmak için hemen tıkla: https://eneskonur.github.io/indir?src=ig
+> Doğru cevabın E) Although olduğu bu kritik soruda sen hangi şıkkı işaretledin? Fikirleri yorumlarda tartışalım! Sınav kampı ve akıllı kelime kartları için hemen tıkla: https://eneskonur.github.io/indir?src=ig
