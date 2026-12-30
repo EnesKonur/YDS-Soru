@@ -63,6 +63,14 @@
       "targetWord": "breakthrough",
       "mediaId": "18086288906725022",
       "score": 93
+    },
+    {
+      "date": "2026-12-31",
+      "format": "carousel",
+      "questionId": "practice-45",
+      "targetWord": "adapt",
+      "mediaId": "18462896641127677",
+      "score": 93
     }
   ],
   "usedQuestionIds": [
@@ -73,7 +81,8 @@
     "practice-23",
     "practice-34",
     "practice-38",
-    "practice-43"
+    "practice-43",
+    "practice-45"
   ],
   "usedWords": [
     "accurate",
@@ -83,7 +92,8 @@
     "capacity",
     "disaster",
     "abundant",
-    "breakthrough"
+    "breakthrough",
+    "adapt"
   ],
-  "lastUpdated": "2026-12-29T21:57:48.227Z"
+  "lastUpdated": "2026-12-30T21:42:40.130Z"
 }
