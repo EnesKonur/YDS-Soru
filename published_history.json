@@ -71,6 +71,14 @@
       "targetWord": "adapt",
       "mediaId": "18462896641127677",
       "score": 93
+    },
+    {
+      "date": "2027-01-01",
+      "format": "single",
+      "questionId": "practice-60",
+      "targetWord": "diminish",
+      "mediaId": "17990970057443056",
+      "score": 93
     }
   ],
   "usedQuestionIds": [
@@ -82,7 +90,8 @@
     "practice-34",
     "practice-38",
     "practice-43",
-    "practice-45"
+    "practice-45",
+    "practice-60"
   ],
   "usedWords": [
     "accurate",
@@ -93,7 +102,8 @@
     "disaster",
     "abundant",
     "breakthrough",
-    "adapt"
+    "adapt",
+    "diminish"
   ],
-  "lastUpdated": "2026-12-30T21:42:40.130Z"
+  "lastUpdated": "2026-12-31T21:34:15.539Z"
 }
