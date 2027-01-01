@@ -79,6 +79,14 @@
       "targetWord": "diminish",
       "mediaId": "17990970057443056",
       "score": 93
+    },
+    {
+      "date": "2027-01-02",
+      "format": "reel",
+      "questionId": "practice-61",
+      "targetWord": "generate",
+      "mediaId": "18147360103613414",
+      "score": 90
     }
   ],
   "usedQuestionIds": [
@@ -91,7 +99,8 @@
     "practice-38",
     "practice-43",
     "practice-45",
-    "practice-60"
+    "practice-60",
+    "practice-61"
   ],
   "usedWords": [
     "accurate",
@@ -103,7 +112,8 @@
     "abundant",
     "breakthrough",
     "adapt",
-    "diminish"
+    "diminish",
+    "generate"
   ],
-  "lastUpdated": "2026-12-31T21:34:15.539Z"
+  "lastUpdated": "2027-01-01T21:52:04.092Z"
 }

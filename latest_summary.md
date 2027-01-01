@@ -1,34 +1,32 @@
-# ExamGo Günlük Instagram Ajan Raporu (2027-01-01)
+# ExamGo Günlük Instagram Ajan Raporu (2027-01-02)
 
-- **Format:** `single` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
-- **Seçilen ÖSYM Sorusu:** `practice-60` (YDS Alıştırma Soruları) — Doğru Cevap: **E**
-- **Hedef Kelime:** `diminish` (azalmak, eksilmek, küçülmek)
-- **Eleştirmen Skoru:** **93/100** (ONAYLANDI)
-- **Yayın Durumu:** Yayında! Media ID: `17990970057443056`
+- **Format:** `reel` | **Tema:** `midnight_indigo` | **Mod:** CANLI YAYIN
+- **Seçilen ÖSYM Sorusu:** `practice-61` (YDS Alıştırma Soruları) — Doğru Cevap: **A**
+- **Hedef Kelime:** `generate` (üretmek, oluşturmak, meydana getirmek)
+- **Eleştirmen Skoru:** **90/100** (ONAYLANDI)
+- **Yayın Durumu:** Yayında! Media ID: `18147360103613414`
 
 ## Ajan Süreleri
-- **Ajan-1-Stratejist**: 3.35s (gemini-3.5-flash-lite)
-- **Ajan-2-Uygulama-Operatoru**: 7.62s (local)
-- **Ajan-3-Tasarimci**: 0.57s (local)
-- **Ajan-5-Metin-Etiket**: 2.47s (gemini-3.5-flash-lite)
-- **Ajan-4-Elestirmen-Tur-1**: 2.61s (gemini-3.5-flash-lite)
-- **Ajan-6-Instagram-Yayincisi**: 11.11s (local)
+- **Ajan-1-Stratejist**: 3.83s (gemini-3.5-flash-lite)
+- **Ajan-2-Uygulama-Operatoru**: 7.84s (local)
+- **Ajan-3-Tasarimci**: 27.54s (local)
+- **Ajan-5-Metin-Etiket**: 2.50s (gemini-3.5-flash-lite)
+- **Ajan-4-Elestirmen-Tur-1**: 4.78s (gemini-3.5-flash-lite)
+- **Ajan-6-Instagram-Yayincisi**: 40.47s (local)
 
 ## Acımasız Eleştirmen Notu
-> Görsel ve akademik altyapı son derece başarılı. 'While' bağlacı ve 'E' şıkkının uyumu kusursuz işlenmiş. Telefon mock-up entegrasyonu ve seçeneklerin hiyerarşisi telefondan bakıldığında bile göz yormuyor. Kanca cümlesi ve ilk yorum akışı etkileşimi tetikleyecek güçte.
+> The visual layout is exceptionally clean and professional, directly pulling actual ÖSYM questions and integrating the ExamGo UI fluidly. The text contrast is high, and the hook hits the exact pain point of YDS candidates. Minor tweaks can push it even closer to absolute perfection, but it is fully ready to publish.
 
 ## Instagram Açıklaması (Caption)
 ```text
-ÖSYM bu cümlede %75'in avlandığı o tuzağı kurdu! Çoğunluk yanlış şıkka atladı.
+YDS ve YÖKDİL adaylarının %70'inin düştüğü o tuzak cümle tamamlama kuralı!
 
-Zıtlık bağlacının arkasındaki gizli anlamı çözebildin mi? YDS ve YÖKDİL'de en çok hata yapılan soru tiplerinden biri yine karşımızda. 'Diminish' kelimesinin kritik rol oynadığı bu Cümle Tamamlama sorusunda ipucunu yakalayabilmek için bağlaç-cümlecik uyumuna çok dikkat etmelisin.
+Unless bağlacının arkasındaki gizli anlamı çözmeden bu soruyu asla yapamazsın. YDS, YÖKDİL ve YDT sınavlarında zamanla yarışırken cümle tamamlama sorularında zihnini açık tutacak taktiği bu reelda işledik. Sınava kalan günleri sayarken hedef kelimemiz olan 'generate' (üretmek, oluşturmak) kelimesini de cebine atmayı unutma!
 
-Doğru cevabı hemen söylemiyoruz; zihnini zorla ve şıkkını yorumlara bırak. Sınav gününe kadar bu tarz tuzakları elemek istiyorsan profilimizdeki adımları takip etmeyi unutma.
+Sınavda zihnini açacak bu kritik formülü hemen kaydet, arkadaşına gönder ve biyografideki eneskonur.github.io/indir linkinden ExamGo'yu indir!
 
-Sence doğru şık hangisi? Yorumlarda buluşalım!
-
-#ydshazırlık #yökdilengilizce #ydt2027 #cümletamamlama #ydskelimeleri #ösymtuzakları #ingilizce #sınavhazırlığı #tayfa2027
+#yds #yökdil #ydt #ydshazırlık #yökdilkelime #cümletamamlama #ingilizce #ösym
 ```
 
 ## İlk Yorum
-> Cevabı merak edenler ve kelime ezberini hızlandırmak isteyenler uygulamamızı inceleyebilir: https://eneskonur.github.io/indir?src=ig
+> Bu soru ve çok daha fazlası cebinde olsun ister misin? Sınava hazırlık sürecini hızlandırmak için hemen https://eneskonur.github.io/indir?src=ig adresinden ExamGo uygulamasını indir!
